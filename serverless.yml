@@ -1,0 +1,169 @@
+org: swille
+app: go-game-services
+service: go-game-services
+
+useDotenv:
+  - .env
+  - .env.dev.local
+
+
+provider:
+  name: aws
+  runtime: nodejs24.x
+  architecture: arm64
+  stage: ${env:STAGE, 'dev'}
+
+  environment:
+    GO_GAME_TABLE_NAME: ${env:GO_GAME_TABLE_NAME}
+    # References the source of truth cleanly. Inside your code: process.env.STAGE
+    STAGE: ${sls:stage}
+
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:Query
+            - dynamodb:Scan
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:UpdateItem
+            - dynamodb:DeleteItem
+          Resource:
+            - Fn::GetAtt:
+                - GoGameTable
+                - Arn
+            - Fn::Join:
+                - /
+                - - Fn::GetAtt:
+                      - GoGameTable
+                      - Arn
+                  - index
+                  - "*"
+
+# =========================================================================
+# PARAMETERS LINKED TO THE STAGE
+# Serverless automatically extracts the matching stage from provider.stage
+# =========================================================================
+params:
+  default:
+    tableName: ${env:GO_GAME_TABLE_NAME}
+    minify: false
+    sourcemap: true
+  prod:
+    minify: true
+    sourcemap: false
+  dev:
+    minify: false
+    sourcemap: true
+
+functions:
+  api:
+    handler: src/handler.handler
+    events:
+      - httpApi: "*"
+
+build:
+  esbuild:
+    bundle: true
+    format: esm
+    # Dynamically maps straight to the parameters based on the resolved stage
+    minify: ${param:minify}
+    sourcemap: ${param:sourcemap}
+    banner:
+      js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);'
+
+custom:
+  serverless-offline:
+    httpPort: 4000
+  serverless-dynamodb:
+    start:
+      noStart: true
+      port: 8000
+      migrate: true
+
+
+resources:
+  Resources:
+    # DYNAMODB
+    GoGameTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:provider.environment.GO_GAME_TABLE_NAME}
+        AttributeDefinitions: ${file(./config/dynamo/table-schema.json):AttributeDefinitions}
+        KeySchema: ${file(./config/dynamo/table-schema.json):KeySchema}
+        BillingMode: ${file(./config/dynamo/table-schema.json):BillingMode}
+        GlobalSecondaryIndexes: ${file(./config/dynamo/table-schema.json):GlobalSecondaryIndexes}
+    # COGNITO FEDERATED USER POOL
+    GoGameUserPool:
+      Type: AWS::Cognito::UserPool
+      Properties:
+        UserPoolName: go-game-${sls:stage}
+    # COGNITO MANAGED DOMAIN
+    GoGameUserPoolDomain:
+      Type: AWS::Cognito::UserPoolDomain
+      Properties:
+        UserPoolId:
+          Ref: GoGameUserPool
+        Domain: go-game-${sls:stage}-${aws:accountId}
+
+    # GOOGLE IdP
+    GoGameGoogleIdP:
+      Type: AWS::Cognito::UserPoolIdentityProvider
+      Properties:
+        UserPoolId:
+          Ref: GoGameUserPool
+        ProviderName: Google
+        ProviderType: Google
+        ProviderDetails:
+          client_id: ${env:GOOGLE_CLIENT_ID}
+          client_secret: ${env:GOOGLE_CLIENT_SECRET}
+          authorize_scopes: "openid email profile"
+        AttributeMapping:
+          email: email
+          name: name
+
+    GoGameUserPoolClient:
+      Type: AWS::Cognito::UserPoolClient
+      DependsOn:
+        - GoGameGoogleIdP
+      Properties:
+        ClientName: go-game-${sls:stage}
+        UserPoolId:
+          Ref: GoGameUserPool
+        GenerateSecret: false
+        AllowedOAuthFlowUserPoolClient: true
+        AllowedOAuthFlows:
+          - code
+        AllowedOAuthScopes:
+          - code
+          - openid
+          - email
+          - profile
+        SupportedIdentityProviders:
+          - Google
+        CallbackURLs:
+          - ${env:COGNITO_CALLBACK_URL}
+        LogoutURLs:
+          - ${env:COGNITO_LOGOUT_URL}
+
+
+Outputs:
+  GoGameUserPoolId:
+    Description: Cognito User Pool ID
+    Value:
+      Ref: GoGameUserPool
+  GoGameUserPoolClientId:
+    Description: Cogniot User Pool App Client ID
+    Value:
+      Ref: GoGameUserPoolClient
+  GoGameUsrePoolDomain:
+    Description: Cognito User Pool domain
+    Value:
+      Fn::Sub:
+        - "http://${Domain}.auth.${AWS::Region}.amazoncognito.com"
+        - Domain: go-game-${sls:stage}-${aws:accountId}
+
+
+plugins:
+  - serverless-offline
