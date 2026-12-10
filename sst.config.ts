@@ -1,13 +1,177 @@
 /// <reference path="./.sst/platform/config.d.ts" />
 
+const AWS_REGION = "us-east-1";
+const SHARED_STAGE = "dev";
+const FUNCTION_DEFAULTS = {
+  architecture: "arm64",
+  runtime: "nodejs24.x",
+} as const;
+const LONGEST_PUSH_RETRY_SECONDS = 60;
+const FAILED_EVENT_RETENTION_SECONDS = 14 * 24 * 60 * 60;
+
 export default $config({
-  app() {
+  app(input) {
+    if (input.stage !== SHARED_STAGE) {
+      throw new Error(`The only stage is ${SHARED_STAGE}, not ${input.stage}`);
+    }
     return {
       name: "go-game-gameplay",
       home: "aws",
       removal: "retain",
-      providers: { aws: { region: "us-east-1" } },
+      providers: { aws: { region: AWS_REGION } },
     };
   },
-  async run() {},
+
+  async run() {
+    function playersParameter(name: string) {
+      return aws.ssm.getParameterOutput({
+        name: `/go-game/${$app.stage}/players/${name}`,
+      }).insecureValue;
+    }
+    const userPoolId = playersParameter("user-pool-id");
+    const webClientId = playersParameter("web-client-id");
+    const testClientId = playersParameter("test-client-id");
+
+    const gamesTable = new sst.aws.Dynamo("Games", {
+      fields: { gameId: "string" },
+      primaryIndex: { hashKey: "gameId" },
+      stream: "new-and-old-images",
+    });
+    const connectionsTable = new sst.aws.Dynamo("Connections", {
+      fields: { gameId: "string", connectionId: "string" },
+      primaryIndex: { hashKey: "gameId", rangeKey: "connectionId" },
+      ttl: "expiresAt",
+    });
+
+    const failedGameStarts = new sst.aws.Queue("FailedGameStarts", {
+      transform: {
+        queue: { messageRetentionSeconds: FAILED_EVENT_RETENTION_SECONDS },
+      },
+    });
+    const createGame = new sst.aws.Function("CreateGame", {
+      ...FUNCTION_DEFAULTS,
+      handler: "src/lambda/create-game.handler",
+      environment: {
+        GAMES_TABLE: gamesTable.name,
+      },
+      permissions: [
+        { actions: ["dynamodb:PutItem"], resources: [gamesTable.arn] },
+        { actions: ["sqs:SendMessage"], resources: [failedGameStarts.arn] },
+      ],
+    });
+    new aws.lambda.FunctionEventInvokeConfig("CreateGameFailures", {
+      functionName: createGame.name,
+      destinationConfig: {
+        onFailure: { destination: failedGameStarts.arn },
+      },
+    });
+    sst.aws.Bus.subscribe(
+      "GameStarts",
+      playersParameter("event-bus-arn"),
+      createGame.arn,
+      {
+        pattern: { source: ["go-game.players"], detailType: ["GameStarted"] },
+      },
+    );
+
+    const api = new sst.aws.ApiGatewayV2("Api");
+    const signedIn = api.addAuthorizer({
+      name: "SignedIn",
+      jwt: {
+        issuer: $interpolate`https://cognito-idp.${AWS_REGION}.amazonaws.com/${userPoolId}`,
+        audiences: [webClientId, testClientId],
+      },
+    });
+    const serveApi = new sst.aws.Function("ServeApi", {
+      ...FUNCTION_DEFAULTS,
+      handler: "src/lambda/api.handler",
+      nodejs: { install: ["@pstephenwille/go-game-engine"] },
+      environment: { GAMES_TABLE: gamesTable.name },
+      permissions: [
+        {
+          actions: ["dynamodb:GetItem", "dynamodb:UpdateItem"],
+          resources: [gamesTable.arn],
+        },
+      ],
+    });
+    api.route("$default", serveApi.arn, {
+      auth: { jwt: { authorizer: signedIn.id } },
+    });
+
+    const liveUpdates = new sst.aws.ApiGatewayWebSocket("LiveUpdates");
+    const authorizeConnection = new sst.aws.Function("AuthorizeConnection", {
+      ...FUNCTION_DEFAULTS,
+      handler: "src/lambda/authorize-connection.handler",
+      environment: {
+        USER_POOL_ID: userPoolId,
+        CLIENT_IDS: $interpolate`${webClientId},${testClientId}`,
+      },
+    });
+    const signedInConnection = liveUpdates.addAuthorizer("SignedIn", {
+      lambda: {
+        function: authorizeConnection.arn,
+        identitySources: ["route.request.querystring.token"],
+      },
+    });
+    const connect = new sst.aws.Function("Connect", {
+      ...FUNCTION_DEFAULTS,
+      handler: "src/lambda/connect.handler",
+      environment: {
+        GAMES_TABLE: gamesTable.name,
+        CONNECTIONS_TABLE: connectionsTable.name,
+      },
+      permissions: [
+        { actions: ["dynamodb:GetItem"], resources: [gamesTable.arn] },
+        { actions: ["dynamodb:PutItem"], resources: [connectionsTable.arn] },
+      ],
+    });
+    liveUpdates.route("$connect", connect.arn, {
+      auth: { lambda: signedInConnection.id },
+    });
+
+    const announceStones = new sst.aws.Function("AnnounceStones", {
+      ...FUNCTION_DEFAULTS,
+      handler: "src/lambda/announce-stones.handler",
+      environment: {
+        CONNECTIONS_TABLE: connectionsTable.name,
+        WEBSOCKET_ENDPOINT: liveUpdates.managementEndpoint,
+      },
+      permissions: [
+        { actions: ["dynamodb:Query"], resources: [connectionsTable.arn] },
+        {
+          actions: ["execute-api:ManageConnections"],
+          resources: [
+            $interpolate`${liveUpdates.nodes.api.executionArn}/*/*/@connections/*`,
+          ],
+        },
+        {
+          actions: [
+            "dynamodb:DescribeStream",
+            "dynamodb:GetRecords",
+            "dynamodb:GetShardIterator",
+            "dynamodb:ListStreams",
+          ],
+          resources: [gamesTable.nodes.table.streamArn],
+        },
+      ],
+    });
+    new aws.lambda.EventSourceMapping("RecordedMoves", {
+      eventSourceArn: gamesTable.nodes.table.streamArn,
+      functionName: announceStones.name,
+      startingPosition: "TRIM_HORIZON",
+      maximumRecordAgeInSeconds: LONGEST_PUSH_RETRY_SECONDS,
+    });
+
+    const published = {
+      "api-url": api.url,
+      "websocket-url": liveUpdates.url,
+    };
+    for (const [name, value] of Object.entries(published)) {
+      new aws.ssm.Parameter(`Published-${name}`, {
+        name: `/go-game/${$app.stage}/gameplay/${name}`,
+        type: "String",
+        value,
+      });
+    }
+  },
 });

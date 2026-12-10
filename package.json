@@ -9,7 +9,8 @@
   "scripts": {
     "check": "biome check . && tsc && tsc -p tsconfig.infra.json",
     "test": "vitest run",
-    "test:deployed": "vitest run --config vitest.deployed.config.ts"
+    "test:deployed": "vitest run --config vitest.deployed.config.ts",
+    "measure": "node test-deployed/measure.ts"
   },
   "devDependencies": {
     "@aws-sdk/client-cognito-identity-provider": "3.1187.0",

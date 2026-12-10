@@ -14,6 +14,7 @@ The Gameplay context: it creates Games, decides whether Placements are accepted,
 - Lint and typecheck: `pnpm check`
 - Test: `pnpm test`
 - Deploy: merging to `master` deploys the shared `dev` stage, then runs `pnpm test:deployed` against it.
+- Measure: the Measure workflow, started by hand, times Moves on `dev`.
 
 ## Domain
 

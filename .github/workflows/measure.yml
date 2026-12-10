@@ -1,0 +1,40 @@
+name: Measure
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+  id-token: write
+
+concurrency: deploy-dev
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://npm.pkg.github.com
+          scope: "@pstephenwille"
+      - run: pnpm install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+      - run: pnpm measure
+      - name: Engine load and cold start times, from the logs
+        run: |
+          log_group="$(aws logs describe-log-groups --log-group-name-prefix /aws/lambda/go-game-gameplay-dev-ServeApiFunction --query 'logGroups[0].logGroupName' --output text)"
+          since="$(( ($(date +%s) - 3600) * 1000 ))"
+          for pattern in engineLoadMilliseconds '"Init Duration"'; do
+            aws logs filter-log-events --log-group-name "$log_group" --start-time "$since" --filter-pattern "$pattern" --query 'events[].message' --output text
+          done
