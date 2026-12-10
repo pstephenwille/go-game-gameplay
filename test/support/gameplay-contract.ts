@@ -41,6 +41,7 @@ const contract: Contract = parse(
   readFileSync(join(contractDirectory, "openapi.yaml"), "utf8"),
 );
 const SCHEMA_BASE = "https://gameplay.example/";
+const STONE_PLACED = new URL("./stone-placed", SCHEMA_BASE).href;
 const validators = loadSchemas();
 
 function loadSchemas(): Ajv2020 {
@@ -80,9 +81,15 @@ function contractResponse(
   return contract.components.responses[name];
 }
 
-export function schemaProblems(schemaFile: string, value: unknown): string {
-  const validate = schemaValidator(`./schemas/${schemaFile}`);
-  return validate(value) ? "" : validators.errorsText(validate.errors);
+export function stonePlacedProblems(event: unknown): string {
+  const { channels } = parse(
+    readFileSync(join(contractDirectory, "asyncapi.yaml"), "utf8"),
+  );
+  const { payload } = channels.game.messages.StonePlaced;
+  const validate =
+    validators.getSchema(STONE_PLACED) ??
+    validators.compile({ ...payload, $id: STONE_PLACED });
+  return validate(event) ? "" : validators.errorsText(validate.errors);
 }
 
 export async function assertMatchesContract(
