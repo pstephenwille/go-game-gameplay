@@ -1,0 +1,28 @@
+# go-game-gameplay
+
+The Gameplay context: it creates Games, decides whether Placements are accepted, and shows each Stone to both Players live. A service on AWS, built with SST, Hono and DynamoDB.
+
+## Setup
+
+- Once per clone: `claude plugin install core@go-game-org-ai --scope project`
+- `pnpm install`. GitHub Packages needs a classic token with `read:packages` in `~/.npmrc`.
+- `pnpm sst install --stage dev` downloads the types `pnpm check` needs.
+- Docker must be running for the tests, which use DynamoDB Local.
+
+## Commands
+
+- Lint and typecheck: `pnpm check`
+- Test: `pnpm test`
+- Deploy: merging to `master` deploys the shared `dev` stage, then runs `pnpm test:deployed` against it.
+- Measure: the Measure workflow, started by hand, times Moves on `dev`.
+
+## Domain
+
+Terms, decisions and contracts come from `@pstephenwille/go-game-domain`. For a term, use the `domain` MCP server; read decisions in `node_modules/@pstephenwille/go-game-domain/docs/adr/`.
+
+## Boundaries
+
+- Requests, responses and events follow the contracts in `node_modules/@pstephenwille/go-game-domain/contracts/gameplay/`. A contract change goes through a pull request to `go-game-domain`, then a version upgrade here.
+- Never call Players. It announces each Game start on its event bus, and tokens carry the Player id (ADR 0005).
+- The rules of Go live in `@pstephenwille/go-game-engine`, not here. This service decides only whose turn it is and which move number comes next.
+- The Game Record is the source of truth (ADR 0003). Derive Board state from it; never store it.

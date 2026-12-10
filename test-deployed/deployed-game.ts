@@ -1,0 +1,89 @@
+import { setTimeout as wait } from "node:timers/promises";
+import type { Placement, Point } from "../src/game.ts";
+import type { Deployment } from "./deployment.ts";
+
+const CREATION_ATTEMPTS = 60;
+const CREATION_POLL_MILLISECONDS = 1000;
+
+export interface DeployedGame {
+  gameId: string;
+  blackToken: string;
+  whiteToken: string;
+}
+
+interface PlayersReply {
+  challengeId: string;
+  gameId: string;
+  color: string;
+}
+
+function request(
+  method: "GET" | "POST",
+  url: string,
+  token?: string,
+  body?: object,
+): Promise<Response> {
+  const headers = new Headers();
+  if (token) headers.set("authorization", `Bearer ${token}`);
+  return fetch(url, { method, headers, body: body && JSON.stringify(body) });
+}
+
+async function challenge(url: string, token: string): Promise<PlayersReply> {
+  const response = await request("POST", url, token);
+  if (!response.ok) throw new Error(`Players answered ${response.status}`);
+  return (await response.json()) as PlayersReply;
+}
+
+export function readGame(
+  { apiUrl }: Deployment,
+  gameId: string,
+  token?: string,
+): Promise<Response> {
+  return request("GET", `${apiUrl}/games/${gameId}`, token);
+}
+
+export function placeStone(
+  { apiUrl }: Deployment,
+  gameId: string,
+  token: string,
+  moveNumber: number,
+  point: Point,
+): Promise<Response> {
+  const url = `${apiUrl}/games/${gameId}/placements`;
+  return request("POST", url, token, { moveNumber, point });
+}
+
+async function waitUntilCreated(
+  deployment: Deployment,
+  gameId: string,
+  token: string,
+): Promise<void> {
+  for (let attempt = 0; attempt < CREATION_ATTEMPTS; attempt += 1) {
+    if ((await readGame(deployment, gameId, token)).ok) return;
+    await wait(CREATION_POLL_MILLISECONDS);
+  }
+  throw new Error(`Game ${gameId} was never created`);
+}
+
+export async function startGame(
+  deployment: Deployment,
+  creatorToken: string,
+  friendToken: string,
+): Promise<DeployedGame> {
+  const challengesUrl = `${deployment.playersApiUrl}/challenges`;
+  const { challengeId } = await challenge(challengesUrl, creatorToken);
+  const { gameId, color } = await challenge(
+    `${challengesUrl}/${challengeId}/acceptance`,
+    friendToken,
+  );
+  await waitUntilCreated(deployment, gameId, friendToken);
+  return color === "black"
+    ? { gameId, blackToken: friendToken, whiteToken: creatorToken }
+    : { gameId, blackToken: creatorToken, whiteToken: friendToken };
+}
+
+export interface StonePlaced {
+  type: "StonePlaced";
+  gameId: string;
+  placement: Placement;
+}

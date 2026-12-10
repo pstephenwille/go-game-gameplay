@@ -1,0 +1,124 @@
+import { randomUUID } from "node:crypto";
+import { marshall } from "@aws-sdk/util-dynamodb";
+import type { DynamoDBRecord } from "aws-lambda";
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { createStoneAnnouncer } from "../src/announce-stones.ts";
+import { ConnectionStore } from "../src/connection-store.ts";
+import type { GameRecord, Placement } from "../src/game.ts";
+import {
+  type FakeConnections,
+  startFakeConnections,
+} from "./support/connections.ts";
+import { newGame } from "./support/gameplay-api.ts";
+import { stonePlacedProblems } from "./support/gameplay-contract.ts";
+import { connectToDynamoDbLocal, createTable } from "./support/tables.ts";
+
+const BLACK = "black-connection";
+const WHITE = "white-connection";
+const WHITE_SECOND_TAB = "white-second-connection";
+const OTHER_GAME = "other-game-connection";
+
+const { gameId, blackPlayerId, whitePlayerId, boardSize } = newGame();
+const first: Placement = {
+  type: "placement",
+  moveNumber: 1,
+  color: "black",
+  point: { column: 5, row: 5 },
+};
+const second: Placement = {
+  type: "placement",
+  moveNumber: 2,
+  color: "white",
+  point: { column: 6, row: 5 },
+};
+const firstPlaced = { type: "StonePlaced", gameId, placement: first };
+const secondPlaced = { type: "StonePlaced", gameId, placement: second };
+
+let live: FakeConnections;
+let announce: (...records: DynamoDBRecord[]) => Promise<void>;
+
+beforeEach(async () => {
+  live = await startFakeConnections();
+  const database = connectToDynamoDbLocal();
+  const connections = new ConnectionStore(
+    database,
+    await createTable(database, "gameId", "connectionId"),
+  );
+  for (const connectionId of [BLACK, WHITE, WHITE_SECOND_TAB]) {
+    await connections.add(gameId, connectionId);
+  }
+  await connections.add(randomUUID(), OTHER_GAME);
+
+  const announcer = createStoneAnnouncer(connections, live.client);
+  announce = (...Records) => announcer({ Records });
+});
+
+afterEach(() => live.stop());
+
+type Image = NonNullable<DynamoDBRecord["dynamodb"]>["NewImage"];
+
+function image(...moves: Placement[]): Image {
+  const game: GameRecord = {
+    gameId,
+    blackPlayerId,
+    whitePlayerId,
+    boardSize,
+    moves,
+  };
+  return marshall(game) as Image;
+}
+
+const gameCreated: DynamoDBRecord = { dynamodb: { NewImage: image() } };
+const blackPlaced: DynamoDBRecord = {
+  dynamodb: { OldImage: image(), NewImage: image(first) },
+};
+const whitePlaced: DynamoDBRecord = {
+  dynamodb: { OldImage: image(first), NewImage: image(first, second) },
+};
+const gameDeleted: DynamoDBRecord = { dynamodb: { OldImage: image(first) } };
+
+test("a Stone is announced to every connection to its Game", async () => {
+  await announce(blackPlaced);
+
+  expect(live.received(BLACK)).toEqual([firstPlaced]);
+  expect(live.received(WHITE)).toEqual([firstPlaced]);
+  expect(live.received(WHITE_SECOND_TAB)).toEqual([firstPlaced]);
+  expect(stonePlacedProblems(live.received(BLACK)[0])).toBe("");
+});
+
+test("only the new Stone is announced, in order", async () => {
+  await announce(blackPlaced, whitePlaced);
+
+  expect(live.received(BLACK)).toEqual([firstPlaced, secondPlaced]);
+});
+
+test("connections to another Game receive nothing", async () => {
+  await announce(blackPlaced);
+
+  expect(live.received(OTHER_GAME)).toEqual([]);
+});
+
+test.each([
+  ["created", gameCreated],
+  ["deleted", gameDeleted],
+])("a %s Game announces nothing", async (_change, record) => {
+  await announce(record);
+
+  expect(live.received(BLACK)).toEqual([]);
+});
+
+test("a closed connection does not stop the others", async () => {
+  live.close(BLACK);
+
+  await announce(blackPlaced);
+
+  expect(live.received(WHITE)).toEqual([firstPlaced]);
+});
+
+test("a failed push still reaches the others, and is retried", async () => {
+  live.break(BLACK);
+
+  await expect(announce(blackPlaced)).rejects.toThrow();
+
+  expect(live.received(WHITE)).toEqual([firstPlaced]);
+});

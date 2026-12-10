@@ -1,0 +1,99 @@
+import { randomUUID } from "node:crypto";
+import { loadEngine } from "@pstephenwille/go-game-engine";
+import type { EventBridgeEvent } from "aws-lambda";
+import { createApp } from "../../src/app.ts";
+import { createGameStartHandler } from "../../src/create-game.ts";
+import type { GameStarted, Placement, Point } from "../../src/game.ts";
+import { GameStore } from "../../src/game-store.ts";
+import { assertMatchesContract } from "./gameplay-contract.ts";
+import { connectToDynamoDbLocal, createTable } from "./tables.ts";
+
+interface ReplyBody {
+  code?: string;
+  moves?: Placement[];
+}
+
+export interface Reply {
+  status: number;
+  body: ReplyBody;
+}
+
+export interface GameplayApi {
+  announceGame(gameStarted: GameStarted): Promise<void>;
+  readGame(playerId: string, gameId: string): Promise<Reply>;
+  readGameWithoutPlayerId(gameId: string): Promise<Reply>;
+  placeStone(
+    playerId: string,
+    gameId: string,
+    moveNumber: number,
+    point: Point,
+  ): Promise<Reply>;
+  submitPlacement(
+    playerId: string,
+    gameId: string,
+    requestBody: string,
+  ): Promise<Reply>;
+}
+
+export function newGame(): GameStarted {
+  return {
+    type: "GameStarted",
+    gameId: randomUUID(),
+    blackPlayerId: randomUUID(),
+    whitePlayerId: randomUUID(),
+    boardSize: 9,
+  };
+}
+
+export async function startGameplayApi(): Promise<GameplayApi> {
+  const database = connectToDynamoDbLocal();
+  const games = new GameStore(database, await createTable(database, "gameId"));
+  const app = createApp(games, await loadEngine());
+  const createGame = createGameStartHandler(games);
+
+  async function send(
+    method: "get" | "post",
+    contractPath: string,
+    path: string,
+    claims: Record<string, string>,
+    requestBody?: string,
+  ): Promise<Reply> {
+    const event = { requestContext: { authorizer: { jwt: { claims } } } };
+    const response = await app.request(
+      path,
+      { method: method.toUpperCase(), body: requestBody },
+      { event },
+    );
+    await assertMatchesContract(method, contractPath, response);
+    return {
+      status: response.status,
+      body: (await response.json()) as ReplyBody,
+    };
+  }
+
+  const readGame = (gameId: string, claims: Record<string, string>) =>
+    send("get", "/games/{gameId}", `/games/${gameId}`, claims);
+
+  const submitPlacement = (
+    playerId: string,
+    gameId: string,
+    requestBody: string,
+  ) =>
+    send(
+      "post",
+      "/games/{gameId}/placements",
+      `/games/${gameId}/placements`,
+      { playerId },
+      requestBody,
+    );
+
+  return {
+    announceGame: (detail) =>
+      createGame({ detail } as EventBridgeEvent<"GameStarted", GameStarted>),
+    readGame: (playerId, gameId) => readGame(gameId, { playerId }),
+    readGameWithoutPlayerId: (gameId) => readGame(gameId, {}),
+    placeStone: (playerId, gameId, moveNumber, point) =>
+      submitPlacement(playerId, gameId, JSON.stringify({ moveNumber, point })),
+    submitPlacement,
+  };
+}
