@@ -23,10 +23,10 @@ Each behavior is built test-first: one failing test, then the code that passes i
 ## 4. Deploy
 
 - [x] 4.1 Define the infrastructure in SST; verify the typecheck passes
-- [ ] 4.2 Write the deploy role's policy files and script; verify the user has created the role
-- [ ] 4.3 Deploy to `dev` on merge to `master`; verify the workflow succeeds
-- [ ] 4.4 Run the deployed test after each deploy; verify both Players receive Black's Stone, bad tokens are refused and the addresses are published
-- [ ] 4.5 Measure engine load time and Moves per second; verify the results are in `docs/measurements.md`
+- [x] 4.2 Write the deploy role's policy files and script; verify the user has created the role
+- [x] 4.3 Deploy to `dev` on merge to `master`; verify the workflow succeeds
+- [x] 4.4 Run the deployed test after each deploy; verify both Players receive Black's Stone, bad tokens are refused and the addresses are published
+- [x] 4.5 Measure engine load time and Moves per second; verify the results are in `docs/measurements.md`
 
 ## Workflow follow-up
 
