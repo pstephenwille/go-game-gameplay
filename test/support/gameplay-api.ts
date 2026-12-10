@@ -2,13 +2,14 @@ import { randomUUID } from "node:crypto";
 import type { EventBridgeEvent } from "aws-lambda";
 import { createApp } from "../../src/app.ts";
 import { createGameStartHandler } from "../../src/create-game.ts";
-import type { GameStarted } from "../../src/game.ts";
+import type { GameStarted, Placement, Point } from "../../src/game.ts";
 import { GameStore } from "../../src/game-store.ts";
 import { assertMatchesContract } from "./gameplay-contract.ts";
 import { connectToDynamoDbLocal, createTable } from "./tables.ts";
 
 interface ReplyBody {
   code?: string;
+  moves?: Placement[];
 }
 
 export interface Reply {
@@ -20,6 +21,12 @@ export interface GameplayApi {
   announceGame(gameStarted: GameStarted): Promise<void>;
   readGame(playerId: string, gameId: string): Promise<Reply>;
   readGameWithoutPlayerId(gameId: string): Promise<Reply>;
+  placeStone(
+    playerId: string,
+    gameId: string,
+    moveNumber: number,
+    point: Point,
+  ): Promise<Reply>;
 }
 
 export function newGame(): GameStarted {
@@ -43,11 +50,12 @@ export async function startGameplayApi(): Promise<GameplayApi> {
     contractPath: string,
     path: string,
     claims: Record<string, string>,
+    requestBody?: string,
   ): Promise<Reply> {
     const event = { requestContext: { authorizer: { jwt: { claims } } } };
     const response = await app.request(
       path,
-      { method: method.toUpperCase() },
+      { method: method.toUpperCase(), body: requestBody },
       { event },
     );
     await assertMatchesContract(method, contractPath, response);
@@ -65,5 +73,13 @@ export async function startGameplayApi(): Promise<GameplayApi> {
       createGame({ detail } as EventBridgeEvent<"GameStarted", GameStarted>),
     readGame: (playerId, gameId) => readGame(gameId, { playerId }),
     readGameWithoutPlayerId: (gameId) => readGame(gameId, {}),
+    placeStone: (playerId, gameId, moveNumber, point) =>
+      send(
+        "post",
+        "/games/{gameId}/placements",
+        `/games/${gameId}/placements`,
+        { playerId },
+        JSON.stringify({ moveNumber, point }),
+      ),
   };
 }

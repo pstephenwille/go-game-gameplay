@@ -1,8 +1,9 @@
 import type { APIGatewayProxyEventV2WithJWTAuthorizer } from "aws-lambda";
 import { Hono } from "hono";
-import { colorOf } from "./game.ts";
+import { findSeat } from "./find-seat.ts";
 import type { GameStore } from "./game-store.ts";
 import { GameplayProblem } from "./gameplay-problem.ts";
+import { placeStone } from "./place-stone.ts";
 
 interface Environment {
   Bindings: { event: APIGatewayProxyEventV2WithJWTAuthorizer };
@@ -20,12 +21,23 @@ export function createApp(games: GameStore) {
   });
 
   app.get("/games/:gameId", async (context) => {
-    const game = await games.find(context.req.param("gameId"));
-    if (!game) throw new GameplayProblem("game-not-found");
-    if (!colorOf(game, context.get("playerId"))) {
-      throw new GameplayProblem("not-your-game");
-    }
+    const { game } = await findSeat(
+      games,
+      context.req.param("gameId"),
+      context.get("playerId"),
+    );
     return context.json(game);
+  });
+
+  app.post("/games/:gameId/placements", async (context) => {
+    const { moveNumber, point } = await context.req.json();
+    const seat = await findSeat(
+      games,
+      context.req.param("gameId"),
+      context.get("playerId"),
+    );
+    const placement = await placeStone(games, seat, moveNumber, point);
+    return context.json(placement, 201);
   });
 
   app.onError((error, context) => {

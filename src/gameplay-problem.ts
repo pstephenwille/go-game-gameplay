@@ -5,6 +5,11 @@ const PROBLEMS = {
     title: "You are not one of this Game's Players",
   },
   "game-not-found": { status: 404, title: "No such Game" },
+  "not-your-turn": { status: 409, title: "It is the other Player's turn" },
+  "stale-move-number": {
+    status: 409,
+    title: "That is not the next move number",
+  },
 } as const;
 
 export type ProblemCode = keyof typeof PROBLEMS;
