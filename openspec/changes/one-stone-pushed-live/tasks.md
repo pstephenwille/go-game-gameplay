@@ -17,7 +17,7 @@ Each behavior is built test-first: one failing test, then the code that passes i
 
 ## 3. Live updates
 
-- [ ] 3.1 Verify tokens and store connections; verify a test for each scenario under "Connect to a Game"
+- [x] 3.1 Verify tokens and store connections; verify a test for each scenario under "Connect to a Game"
 - [ ] 3.2 Push each new Placement to its Game's connections; verify a test for each scenario under "Announce each Stone" and "Tolerate closed connections"
 
 ## 4. Deploy
