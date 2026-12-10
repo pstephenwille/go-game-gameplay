@@ -39,3 +39,7 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: pnpm test:deployed
+
+  two-player-test:
+    needs: deploy
+    uses: pstephenwille/go-game-fe/.github/workflows/two-player-test.yml@master
