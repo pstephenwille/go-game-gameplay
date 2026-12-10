@@ -132,3 +132,59 @@ test.each([
   expect(reply.status).toBe(404);
   expect(reply.body.code).toBe("game-not-found");
 });
+
+test("a Stone cannot be placed on another Stone", async () => {
+  await black(1);
+
+  const reply = await white(2, CENTER);
+
+  expect(reply.status).toBe(422);
+  expect(reply.body.code).toBe("point-occupied");
+  expect(await recordedMoves()).toEqual([blackAtCenter]);
+});
+
+test("a Stone cannot be placed off the Board", async () => {
+  const reply = await black(1, { column: 10, row: 5 });
+
+  expect(reply.status).toBe(422);
+  expect(reply.body.code).toBe("point-off-board");
+  expect(await recordedMoves()).toEqual([]);
+});
+
+test.each([
+  ["is not JSON", "Black at the center"],
+  ["is empty", ""],
+  ["is null", "null"],
+  ["has no Point", '{ "moveNumber": 1 }'],
+  ["has no move number", '{ "point": { "column": 5, "row": 5 } }'],
+  [
+    "has a Point without a row",
+    '{ "moveNumber": 1, "point": { "column": 5 } }',
+  ],
+  [
+    "has a column between lines",
+    '{ "moveNumber": 1, "point": { "column": 1.5, "row": 5 } }',
+  ],
+  [
+    "has a column before the first",
+    '{ "moveNumber": 1, "point": { "column": 0, "row": 5 } }',
+  ],
+  [
+    "has a move number that is not a number",
+    '{ "moveNumber": "1", "point": { "column": 5, "row": 5 } }',
+  ],
+  [
+    "has an unknown field",
+    '{ "moveNumber": 1, "color": "white", "point": { "column": 5, "row": 5 } }',
+  ],
+])("a Placement whose body %s is malformed", async (_reason, requestBody) => {
+  const reply = await api.submitPlacement(
+    game.blackPlayerId,
+    game.gameId,
+    requestBody,
+  );
+
+  expect(reply.status).toBe(400);
+  expect(reply.body.code).toBe("malformed-request");
+  expect(await recordedMoves()).toEqual([]);
+});

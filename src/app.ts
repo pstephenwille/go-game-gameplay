@@ -1,16 +1,18 @@
+import type { Engine } from "@pstephenwille/go-game-engine";
 import type { APIGatewayProxyEventV2WithJWTAuthorizer } from "aws-lambda";
 import { Hono } from "hono";
 import { findSeat } from "./find-seat.ts";
 import type { GameStore } from "./game-store.ts";
 import { GameplayProblem } from "./gameplay-problem.ts";
 import { placeStone } from "./place-stone.ts";
+import { parsePlacementRequest } from "./placement-request.ts";
 
 interface Environment {
   Bindings: { event: APIGatewayProxyEventV2WithJWTAuthorizer };
   Variables: { playerId: string };
 }
 
-export function createApp(games: GameStore) {
+export function createApp(games: GameStore, engine: Engine) {
   const app = new Hono<Environment>();
 
   app.use(async (context, next) => {
@@ -30,13 +32,13 @@ export function createApp(games: GameStore) {
   });
 
   app.post("/games/:gameId/placements", async (context) => {
-    const { moveNumber, point } = await context.req.json();
+    const request = parsePlacementRequest(await context.req.text());
     const seat = await findSeat(
       games,
       context.req.param("gameId"),
       context.get("playerId"),
     );
-    const placement = await placeStone(games, seat, moveNumber, point);
+    const placement = await placeStone(games, engine, seat, request);
     return context.json(placement, 201);
   });
 

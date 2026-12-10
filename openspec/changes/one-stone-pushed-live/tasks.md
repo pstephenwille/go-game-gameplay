@@ -6,14 +6,14 @@ Each behavior is built test-first: one failing test, then the code that passes i
 
 - [x] 1.1 Publish domain 0.3.1 with the WebSocket connection details; verify it installs here
 - [x] 1.2 Publish Players' test client id; verify the parameter can be read after its deploy
-- [ ] 1.3 Replace the sample code with a scaffold like `go-game-players`, with CLAUDE.md and CI; verify CI passes
+- [x] 1.3 Replace the sample code with a scaffold like `go-game-players`, with CLAUDE.md and CI; verify CI passes
 
 ## 2. Games and Placements
 
-- [ ] 2.1 Create a Game from a `GameStarted` event; verify a test for the "Game started" and "Event delivered twice" scenarios
-- [ ] 2.2 Read a Game Record; verify a test for each scenario under "Read a Game Record" and for a token without a Player id
-- [ ] 2.3 Record a Placement, with turns and move numbers; verify a test for each scenario under "Record a legal Placement", "Alternate turns" and "Record each Move once"
-- [ ] 2.4 Check Placements with the engine and the contract; verify a test for each remaining `placements` scenario
+- [x] 2.1 Create a Game from a `GameStarted` event; verify a test for the "Game started" and "Event delivered twice" scenarios
+- [x] 2.2 Read a Game Record; verify a test for each scenario under "Read a Game Record" and for a token without a Player id
+- [x] 2.3 Record a Placement, with turns and move numbers; verify a test for each scenario under "Record a legal Placement", "Alternate turns" and "Record each Move once"
+- [x] 2.4 Check Placements with the engine and the contract; verify a test for each remaining `placements` scenario
 
 ## 3. Live updates
 
