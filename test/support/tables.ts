@@ -15,14 +15,20 @@ export function connectToDynamoDbLocal(): DynamoDBDocumentClient {
 
 export async function createTable(
   database: DynamoDBDocumentClient,
-  keyName: string,
+  ...keyNames: string[]
 ): Promise<string> {
   const tableName = `test-${randomUUID()}`;
   await database.send(
     new CreateTableCommand({
       TableName: tableName,
-      AttributeDefinitions: [{ AttributeName: keyName, AttributeType: "S" }],
-      KeySchema: [{ AttributeName: keyName, KeyType: "HASH" }],
+      AttributeDefinitions: keyNames.map((keyName) => ({
+        AttributeName: keyName,
+        AttributeType: "S",
+      })),
+      KeySchema: keyNames.map((keyName, position) => ({
+        AttributeName: keyName,
+        KeyType: position === 0 ? "HASH" : "RANGE",
+      })),
       BillingMode: "PAY_PER_REQUEST",
     }),
   );
