@@ -69,6 +69,7 @@ export default $config({
       (arn) => arn.split("/")[1],
     );
     const gameStarts = new aws.cloudwatch.EventRule("GameStarts", {
+      name: `${$app.name}-${$app.stage}-GameStarts`,
       eventBusName: playersEventBus,
       eventPattern: JSON.stringify({
         source: ["go-game.players"],
