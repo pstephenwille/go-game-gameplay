@@ -65,14 +65,27 @@ export default $config({
         onFailure: { destination: failedGameStarts.arn },
       },
     });
-    sst.aws.Bus.subscribe(
-      "GameStarts",
-      playersParameter("event-bus-arn"),
-      createGame.arn,
-      {
-        pattern: { source: ["go-game.players"], detailType: ["GameStarted"] },
-      },
+    const playersEventBus = playersParameter("event-bus-arn").apply(
+      (arn) => arn.split("/")[1],
     );
+    const gameStarts = new aws.cloudwatch.EventRule("GameStarts", {
+      eventBusName: playersEventBus,
+      eventPattern: JSON.stringify({
+        source: ["go-game.players"],
+        "detail-type": ["GameStarted"],
+      }),
+    });
+    new aws.lambda.Permission("GameStartsInvokeCreateGame", {
+      action: "lambda:InvokeFunction",
+      function: createGame.name,
+      principal: "events.amazonaws.com",
+      sourceArn: gameStarts.arn,
+    });
+    new aws.cloudwatch.EventTarget("GameStartsTarget", {
+      eventBusName: playersEventBus,
+      rule: gameStarts.name,
+      arn: createGame.arn,
+    });
 
     const api = new sst.aws.ApiGatewayV2("Api");
     const signedIn = api.addAuthorizer({
