@@ -1,0 +1,77 @@
+# Spec Delta
+
+## Purpose
+
+Creates each Game when Players announces it, and lets its two Players read its Game Record. Requests, responses and problem codes are those of the Gameplay contract in `@pstephenwille/go-game-domain` 0.3.
+
+## ADDED Requirements
+
+### Requirement: Create a Game when it starts
+
+Each `GameStarted` event SHALL create one Game with the event's Players, Colors and Board Size, and no Moves.
+
+#### Scenario: Game started
+
+- **WHEN** a `GameStarted` event arrives
+- **THEN** both Players can read a Game Record that has no Moves and gives each of them the event's Color
+
+#### Scenario: Event delivered twice
+
+- **WHEN** the same event arrives again after a Stone has been placed
+- **THEN** the Game Record still contains that Stone
+
+#### Scenario: Event that cannot be processed
+
+- **WHEN** creating the Game keeps failing until the retries run out
+- **THEN** the event is kept where a person can find it
+
+### Requirement: Read a Game Record
+
+Only a Game's two Players SHALL be able to read its Game Record.
+
+#### Scenario: Player reads their Game
+
+- **WHEN** either Player reads the Game
+- **THEN** the response is its Game Record
+
+#### Scenario: Someone else's Game
+
+- **WHEN** any other Player reads the Game
+- **THEN** it is rejected as `not-your-game`
+
+#### Scenario: Unknown Game
+
+- **WHEN** a Player reads a Game that does not exist, or uses an id that is not a UUID
+- **THEN** it is rejected as `game-not-found`
+
+### Requirement: Require a valid identity token
+
+Every request SHALL be rejected as unauthenticated unless it carries a current identity token from the Players user pool.
+
+#### Scenario: No token
+
+- **WHEN** a request carries no token
+- **THEN** it is rejected with status 401
+
+#### Scenario: Token without a Player id
+
+- **WHEN** a request carries an access token, which has no Player id
+- **THEN** it is rejected with status 401 and the code `unauthenticated`
+
+### Requirement: Conform to the Gameplay contract
+
+Every response and event this service sends SHALL match the Gameplay contract in the installed domain package.
+
+#### Scenario: Each response
+
+- **WHEN** any scenario in this service's specs produces a response or an event
+- **THEN** its status, media type and body match the contract
+
+### Requirement: Publish where to connect
+
+The service SHALL publish the addresses of its API and WebSocket where other deployments can read them.
+
+#### Scenario: The frontend deploys
+
+- **WHEN** another deployment looks up the addresses
+- **THEN** it finds them without this repo's code being consulted

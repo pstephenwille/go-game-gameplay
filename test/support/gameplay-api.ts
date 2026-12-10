@@ -1,0 +1,69 @@
+import { randomUUID } from "node:crypto";
+import type { EventBridgeEvent } from "aws-lambda";
+import { createApp } from "../../src/app.ts";
+import { createGameStartHandler } from "../../src/create-game.ts";
+import type { GameStarted } from "../../src/game.ts";
+import { GameStore } from "../../src/game-store.ts";
+import { assertMatchesContract } from "./gameplay-contract.ts";
+import { connectToDynamoDbLocal, createTable } from "./tables.ts";
+
+interface ReplyBody {
+  code?: string;
+}
+
+export interface Reply {
+  status: number;
+  body: ReplyBody;
+}
+
+export interface GameplayApi {
+  announceGame(gameStarted: GameStarted): Promise<void>;
+  readGame(playerId: string, gameId: string): Promise<Reply>;
+  readGameWithoutPlayerId(gameId: string): Promise<Reply>;
+}
+
+export function newGame(): GameStarted {
+  return {
+    type: "GameStarted",
+    gameId: randomUUID(),
+    blackPlayerId: randomUUID(),
+    whitePlayerId: randomUUID(),
+    boardSize: 9,
+  };
+}
+
+export async function startGameplayApi(): Promise<GameplayApi> {
+  const database = connectToDynamoDbLocal();
+  const games = new GameStore(database, await createTable(database, "gameId"));
+  const app = createApp(games);
+  const createGame = createGameStartHandler(games);
+
+  async function send(
+    method: "get" | "post",
+    contractPath: string,
+    path: string,
+    claims: Record<string, string>,
+  ): Promise<Reply> {
+    const event = { requestContext: { authorizer: { jwt: { claims } } } };
+    const response = await app.request(
+      path,
+      { method: method.toUpperCase() },
+      { event },
+    );
+    await assertMatchesContract(method, contractPath, response);
+    return {
+      status: response.status,
+      body: (await response.json()) as ReplyBody,
+    };
+  }
+
+  const readGame = (gameId: string, claims: Record<string, string>) =>
+    send("get", "/games/{gameId}", `/games/${gameId}`, claims);
+
+  return {
+    announceGame: (detail) =>
+      createGame({ detail } as EventBridgeEvent<"GameStarted", GameStarted>),
+    readGame: (playerId, gameId) => readGame(gameId, { playerId }),
+    readGameWithoutPlayerId: (gameId) => readGame(gameId, {}),
+  };
+}
