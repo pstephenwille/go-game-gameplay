@@ -82,11 +82,18 @@ test("a Player cannot turn off Alerts in another Player's browser", async () => 
 });
 
 test.each([
-  ["an unknown push service", newSubscription("https://example.com")],
-  [
-    "a lookalike push service",
-    newSubscription("https://fcm.googleapis.com.example.com"),
-  ],
+  ["Vivaldi's push service", "https://jmt17.google.com/fcm/send"],
+  ["a push service Gameplay has never seen", "https://push.example.com"],
+])("a browser using %s can turn Alerts on", async (_browser, pushService) => {
+  const browser = newSubscription(pushService);
+
+  const reply = await api.turnOnAlerts(playerId, JSON.stringify(browser));
+
+  expect(reply).toEqual(NO_CONTENT);
+  expect(await api.alertEndpoints(playerId)).toEqual([browser.endpoint]);
+});
+
+test.each([
   [
     "a push service without encryption",
     newSubscription("http://fcm.googleapis.com"),
