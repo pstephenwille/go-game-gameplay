@@ -1,6 +1,8 @@
 import type { Engine } from "@pstephenwille/go-game-engine";
 import type { APIGatewayProxyEventV2WithJWTAuthorizer } from "aws-lambda";
 import { Hono } from "hono";
+import { parseAlertSubscription, parseEndpoint } from "./alert-request.ts";
+import type { AlertSubscriptionStore } from "./alert-subscription-store.ts";
 import { findSeat } from "./find-seat.ts";
 import type { GameStore } from "./game-store.ts";
 import { GameplayProblem } from "./gameplay-problem.ts";
@@ -18,7 +20,11 @@ interface Environment {
   Variables: { playerId: string };
 }
 
-export function createApp(games: GameStore, engine: Engine) {
+export function createApp(
+  games: GameStore,
+  engine: Engine,
+  subscriptions: AlertSubscriptionStore,
+) {
   const app = new Hono<Environment>();
 
   app.use(async (context, next) => {
@@ -64,6 +70,18 @@ export function createApp(games: GameStore, engine: Engine) {
       return context.json(move, 201);
     });
   }
+
+  app.put("/alert-subscription", async (context) => {
+    const subscription = parseAlertSubscription(await context.req.text());
+    await subscriptions.save(context.get("playerId"), subscription);
+    return context.body(null, 204);
+  });
+
+  app.delete("/alert-subscription", async (context) => {
+    const endpoint = parseEndpoint(context.req.query("endpoint"));
+    await subscriptions.remove(context.get("playerId"), endpoint);
+    return context.body(null, 204);
+  });
 
   app.onError((error, context) => {
     if (!(error instanceof GameplayProblem)) throw error;

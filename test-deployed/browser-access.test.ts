@@ -1,14 +1,18 @@
 import { expect, test } from "vitest";
 import { findDeployment } from "./deployment.ts";
 
-test("a browser may call the API from another site", async () => {
+test.each([
+  ["POST", "/games"],
+  ["PUT", "/alert-subscription"],
+  ["DELETE", "/alert-subscription"],
+])("a browser may %s %s from another site", async (method, path) => {
   const { apiUrl } = await findDeployment();
 
-  const preflight = await fetch(`${apiUrl}/games`, {
+  const preflight = await fetch(`${apiUrl}${path}`, {
     method: "OPTIONS",
     headers: {
       origin: "https://example.com",
-      "access-control-request-method": "POST",
+      "access-control-request-method": method,
       "access-control-request-headers": "authorization,content-type",
     },
   });

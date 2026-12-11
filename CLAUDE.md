@@ -7,6 +7,7 @@ The Gameplay context: it creates Games, decides whether Placements are accepted,
 - Once per clone: `claude plugin install core@go-game-org-ai --scope project`
 - `pnpm install`. GitHub Packages needs a classic token with `read:packages` in `~/.npmrc`.
 - `pnpm sst install --stage dev` downloads the types `pnpm check` needs.
+- Once per AWS account: `infra/aws-account/create-alert-key.sh` stores the key that signs Alerts. Deploys fail without it.
 - Docker must be running for the tests, which use DynamoDB Local.
 
 ## Commands

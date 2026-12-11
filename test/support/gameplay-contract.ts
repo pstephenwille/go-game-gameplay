@@ -17,7 +17,7 @@ interface ContractResponse {
   content?: Record<string, MediaType>;
 }
 
-type ContractMethod = "get" | "post";
+export type ContractMethod = "get" | "post" | "put" | "delete";
 
 type ContractPath = Partial<
   Record<
@@ -90,6 +90,11 @@ export function eventProblems(event: { type: string }): string {
     validators.getSchema(schemaId) ??
     validators.compile({ ...payload, $id: schemaId });
   return validate(event) ? "" : validators.errorsText(validate.errors);
+}
+
+export function schemaProblems(name: string, value: unknown): string {
+  const validate = schemaValidator(`./schemas/${name}.schema.json`);
+  return validate(value) ? "" : validators.errorsText(validate.errors);
 }
 
 export async function assertMatchesContract(

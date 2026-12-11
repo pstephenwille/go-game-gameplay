@@ -1,12 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { loadEngine } from "@pstephenwille/go-game-engine";
 import type { EventBridgeEvent } from "aws-lambda";
+import { AlertSubscriptionStore } from "../../src/alert-subscription-store.ts";
 import { createApp } from "../../src/app.ts";
 import { createGameStartHandler } from "../../src/create-game.ts";
 import type { GameRecord, GameStarted, Move, Point } from "../../src/game.ts";
 import { GameStore } from "../../src/game-store.ts";
-import { assertMatchesContract } from "./gameplay-contract.ts";
-import { connectToDynamoDbLocal, createGamesTable } from "./tables.ts";
+import {
+  assertMatchesContract,
+  type ContractMethod,
+} from "./gameplay-contract.ts";
+import {
+  connectToDynamoDbLocal,
+  createAlertSubscriptionsTable,
+  createGamesTable,
+} from "./tables.ts";
+
+const NO_CONTENT = 204;
+const ALERT_PATH = "/alert-subscription";
 
 interface ListedGame {
   game: GameRecord;
@@ -51,6 +62,10 @@ export interface GameplayApi {
     gameId: string,
     requestBody: string,
   ): Promise<Reply>;
+  turnOnAlerts(playerId: string, requestBody: string): Promise<Reply>;
+  turnOnAlertsWithoutPlayerId(requestBody: string): Promise<Reply>;
+  turnOffAlerts(playerId: string, query: string): Promise<Reply>;
+  alertEndpoints(playerId: string): Promise<string[]>;
 }
 
 export function newGame(): GameStarted {
@@ -66,11 +81,15 @@ export function newGame(): GameStarted {
 export async function startGameplayApi(now?: () => Date): Promise<GameplayApi> {
   const database = connectToDynamoDbLocal();
   const games = new GameStore(database, await createGamesTable(database), now);
-  const app = createApp(games, await loadEngine());
+  const subscriptions = new AlertSubscriptionStore(
+    database,
+    await createAlertSubscriptionsTable(database),
+  );
+  const app = createApp(games, await loadEngine(), subscriptions);
   const createGame = createGameStartHandler(games);
 
   async function send(
-    method: "get" | "post",
+    method: ContractMethod,
     contractPath: string,
     path: string,
     claims: Record<string, string>,
@@ -85,7 +104,9 @@ export async function startGameplayApi(now?: () => Date): Promise<GameplayApi> {
     await assertMatchesContract(method, contractPath, response);
     return {
       status: response.status,
-      body: (await response.json()) as ReplyBody,
+      body: (response.status === NO_CONTENT
+        ? {}
+        : await response.json()) as ReplyBody,
     };
   }
 
@@ -105,6 +126,9 @@ export async function startGameplayApi(now?: () => Date): Promise<GameplayApi> {
       { playerId },
       requestBody,
     );
+
+  const turnOnAlerts = (claims: Record<string, string>, requestBody: string) =>
+    send("put", ALERT_PATH, ALERT_PATH, claims, requestBody);
 
   return {
     announceGame: (detail) =>
@@ -132,5 +156,12 @@ export async function startGameplayApi(now?: () => Date): Promise<GameplayApi> {
         JSON.stringify({ moveNumber }),
       ),
     submitMove,
+    turnOnAlerts: (playerId, requestBody) =>
+      turnOnAlerts({ playerId }, requestBody),
+    turnOnAlertsWithoutPlayerId: (requestBody) => turnOnAlerts({}, requestBody),
+    turnOffAlerts: (playerId, query) =>
+      send("delete", ALERT_PATH, `${ALERT_PATH}${query}`, { playerId }),
+    alertEndpoints: async (playerId) =>
+      (await subscriptions.listFor(playerId)).map(({ endpoint }) => endpoint),
   };
 }
