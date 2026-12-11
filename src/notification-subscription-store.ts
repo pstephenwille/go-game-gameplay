@@ -8,12 +8,12 @@ import {
 
 const PLAYER_INDEX = "Player";
 
-export interface AlertSubscription {
+export interface NotificationSubscription {
   endpoint: string;
   keys: { p256dh: string; auth: string };
 }
 
-export class AlertSubscriptionStore {
+export class NotificationSubscriptionStore {
   readonly #database: DynamoDBDocumentClient;
   readonly #tableName: string;
 
@@ -23,7 +23,10 @@ export class AlertSubscriptionStore {
   }
 
   /** Keyed by endpoint alone, so a shared browser belongs to only one Player. */
-  async save(playerId: string, subscription: AlertSubscription): Promise<void> {
+  async save(
+    playerId: string,
+    subscription: NotificationSubscription,
+  ): Promise<void> {
     await this.#database.send(
       new PutCommand({
         TableName: this.#tableName,
@@ -47,8 +50,8 @@ export class AlertSubscriptionStore {
     }
   }
 
-  async listFor(playerId: string): Promise<AlertSubscription[]> {
-    const subscriptions: AlertSubscription[] = [];
+  async listFor(playerId: string): Promise<NotificationSubscription[]> {
+    const subscriptions: NotificationSubscription[] = [];
     const pages = paginateQuery(
       { client: this.#database },
       {

@@ -3,8 +3,8 @@ import { findDeployment } from "./deployment.ts";
 
 test.each([
   ["POST", "/games"],
-  ["PUT", "/alert-subscription"],
-  ["DELETE", "/alert-subscription"],
+  ["PUT", "/notification-subscription"],
+  ["DELETE", "/notification-subscription"],
 ])("a browser may %s %s from another site", async (method, path) => {
   const { apiUrl } = await findDeployment();
 

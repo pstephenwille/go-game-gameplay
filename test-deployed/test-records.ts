@@ -11,8 +11,8 @@ const PLAYERS_TABLE = "go-game-players-dev-PlayersTable-";
 const PLAYER_NAMES_TABLE = "go-game-players-dev-PlayerNamesTable-";
 const CHALLENGES_TABLE = "go-game-players-dev-ChallengesTable-";
 const GAMES_TABLE = "go-game-gameplay-dev-GamesTable-";
-const ALERT_SUBSCRIPTIONS_TABLE =
-  "go-game-gameplay-dev-AlertSubscriptionsTable-";
+const NOTIFICATION_SUBSCRIPTIONS_TABLE =
+  "go-game-gameplay-dev-NotificationSubscriptionsTable-";
 const GAME_CREATION_ATTEMPTS = 60;
 const GAME_CREATION_POLL_MILLISECONDS = 1000;
 
@@ -67,10 +67,12 @@ async function deleteChallengesOf(playerId: string): Promise<void> {
   }
 }
 
-export async function hasAlertSubscription(endpoint: string): Promise<boolean> {
+export async function hasNotificationSubscription(
+  endpoint: string,
+): Promise<boolean> {
   const { Item } = await database.send(
     new GetCommand({
-      TableName: await findTable(ALERT_SUBSCRIPTIONS_TABLE),
+      TableName: await findTable(NOTIFICATION_SUBSCRIPTIONS_TABLE),
       Key: { endpoint },
       ConsistentRead: true,
     }),
@@ -78,8 +80,10 @@ export async function hasAlertSubscription(endpoint: string): Promise<boolean> {
   return Item !== undefined;
 }
 
-export async function deleteAlertSubscription(endpoint: string): Promise<void> {
-  await deleteRecord(ALERT_SUBSCRIPTIONS_TABLE, { endpoint });
+export async function deleteNotificationSubscription(
+  endpoint: string,
+): Promise<void> {
+  await deleteRecord(NOTIFICATION_SUBSCRIPTIONS_TABLE, { endpoint });
 }
 
 /** Deletes everything the services stored for a deleted test account. */

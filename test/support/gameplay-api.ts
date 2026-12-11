@@ -1,23 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { loadEngine } from "@pstephenwille/go-game-engine";
 import type { EventBridgeEvent } from "aws-lambda";
-import { AlertSubscriptionStore } from "../../src/alert-subscription-store.ts";
 import { createApp } from "../../src/app.ts";
 import { createGameStartHandler } from "../../src/create-game.ts";
 import type { GameRecord, GameStarted, Move, Point } from "../../src/game.ts";
 import { GameStore } from "../../src/game-store.ts";
+import { NotificationSubscriptionStore } from "../../src/notification-subscription-store.ts";
 import {
   assertMatchesContract,
   type ContractMethod,
 } from "./gameplay-contract.ts";
 import {
   connectToDynamoDbLocal,
-  createAlertSubscriptionsTable,
   createGamesTable,
+  createNotificationSubscriptionsTable,
 } from "./tables.ts";
 
 const NO_CONTENT = 204;
-const ALERT_PATH = "/alert-subscription";
+const NOTIFICATION_PATH = "/notification-subscription";
 
 interface ListedGame {
   game: GameRecord;
@@ -62,10 +62,10 @@ export interface GameplayApi {
     gameId: string,
     requestBody: string,
   ): Promise<Reply>;
-  turnOnAlerts(playerId: string, requestBody: string): Promise<Reply>;
-  turnOnAlertsWithoutPlayerId(requestBody: string): Promise<Reply>;
-  turnOffAlerts(playerId: string, query: string): Promise<Reply>;
-  alertEndpoints(playerId: string): Promise<string[]>;
+  turnOnNotifications(playerId: string, requestBody: string): Promise<Reply>;
+  turnOnNotificationsWithoutPlayerId(requestBody: string): Promise<Reply>;
+  turnOffNotifications(playerId: string, query: string): Promise<Reply>;
+  notificationEndpoints(playerId: string): Promise<string[]>;
 }
 
 export function newGame(): GameStarted {
@@ -81,9 +81,9 @@ export function newGame(): GameStarted {
 export async function startGameplayApi(now?: () => Date): Promise<GameplayApi> {
   const database = connectToDynamoDbLocal();
   const games = new GameStore(database, await createGamesTable(database), now);
-  const subscriptions = new AlertSubscriptionStore(
+  const subscriptions = new NotificationSubscriptionStore(
     database,
-    await createAlertSubscriptionsTable(database),
+    await createNotificationSubscriptionsTable(database),
   );
   const app = createApp(games, await loadEngine(), subscriptions);
   const createGame = createGameStartHandler(games);
@@ -127,8 +127,10 @@ export async function startGameplayApi(now?: () => Date): Promise<GameplayApi> {
       requestBody,
     );
 
-  const turnOnAlerts = (claims: Record<string, string>, requestBody: string) =>
-    send("put", ALERT_PATH, ALERT_PATH, claims, requestBody);
+  const turnOnNotifications = (
+    claims: Record<string, string>,
+    requestBody: string,
+  ) => send("put", NOTIFICATION_PATH, NOTIFICATION_PATH, claims, requestBody);
 
   return {
     announceGame: (detail) =>
@@ -156,12 +158,15 @@ export async function startGameplayApi(now?: () => Date): Promise<GameplayApi> {
         JSON.stringify({ moveNumber }),
       ),
     submitMove,
-    turnOnAlerts: (playerId, requestBody) =>
-      turnOnAlerts({ playerId }, requestBody),
-    turnOnAlertsWithoutPlayerId: (requestBody) => turnOnAlerts({}, requestBody),
-    turnOffAlerts: (playerId, query) =>
-      send("delete", ALERT_PATH, `${ALERT_PATH}${query}`, { playerId }),
-    alertEndpoints: async (playerId) =>
+    turnOnNotifications: (playerId, requestBody) =>
+      turnOnNotifications({ playerId }, requestBody),
+    turnOnNotificationsWithoutPlayerId: (requestBody) =>
+      turnOnNotifications({}, requestBody),
+    turnOffNotifications: (playerId, query) =>
+      send("delete", NOTIFICATION_PATH, `${NOTIFICATION_PATH}${query}`, {
+        playerId,
+      }),
+    notificationEndpoints: async (playerId) =>
       (await subscriptions.listFor(playerId)).map(({ endpoint }) => endpoint),
   };
 }

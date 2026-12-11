@@ -8,7 +8,7 @@ import {
 } from "node:crypto";
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import { buffer } from "node:stream/consumers";
-import type { AlertSubscription } from "../../src/alert-subscription-store.ts";
+import type { NotificationSubscription } from "../../src/notification-subscription-store.ts";
 
 const GCM_TAG_BYTES = 16;
 const SALT_BYTES = 16;
@@ -21,10 +21,10 @@ interface Browser {
 }
 
 export interface FakePushService {
-  newBrowser(): AlertSubscription;
-  received(browser: AlertSubscription): unknown[];
+  newBrowser(): NotificationSubscription;
+  received(browser: NotificationSubscription): unknown[];
   lastHeaders(): IncomingHttpHeaders;
-  answer(browser: AlertSubscription, status: number): void;
+  answer(browser: NotificationSubscription, status: number): void;
   stop(): void;
 }
 
@@ -83,7 +83,7 @@ export async function startFakePushService(): Promise<FakePushService> {
     throw new Error("The fake push service has no port");
   }
   const origin = `http://localhost:${address.port}`;
-  const pathOf = ({ endpoint }: AlertSubscription) =>
+  const pathOf = ({ endpoint }: NotificationSubscription) =>
     new URL(endpoint).pathname;
 
   return {

@@ -1,0 +1,78 @@
+# notifications Specification
+
+## Purpose
+
+Tells Players about their Games when the site is closed.
+
+## Requirements
+
+### Requirement: Turn Notifications on and off
+
+A signed-in Player SHALL be able to turn Notifications on and off for each of their browsers.
+
+#### Scenario: Turned on
+
+- **WHEN** a Player turns Notifications on in a browser
+- **THEN** that browser receives their Notifications
+
+#### Scenario: Turned off
+
+- **WHEN** a Player turns Notifications off in a browser
+- **THEN** that browser receives none, and their other browsers still do
+
+#### Scenario: Shared browser
+
+- **WHEN** a second Player turns Notifications on in the same browser
+- **THEN** it receives only the second Player's Notifications
+
+#### Scenario: Another Player's browser
+
+- **WHEN** a Player tries to turn Notifications off for a browser that belongs to another Player
+- **THEN** it keeps receiving Notifications
+
+#### Scenario: Unknown push service
+
+- **WHEN** the address is not at a known browser's push service
+- **THEN** the request is rejected with status 400
+
+#### Scenario: Not signed in
+
+- **WHEN** the request carries no valid identity token
+- **THEN** it is rejected with status 401
+
+### Requirement: Notify a Player that it is their turn
+
+Gameplay SHALL send a Notification to all of a Player's browsers when it becomes their turn.
+
+#### Scenario: Opponent places a Stone or passes
+
+- **WHEN** Black makes a Move that doesn't end the Game
+- **THEN** White gets a Notification that it is their turn, and Black gets none
+
+#### Scenario: New Game
+
+- **WHEN** a Game starts
+- **THEN** Black gets a Notification that it is their turn, and White gets none
+
+### Requirement: Notify a Player that the Game has ended
+
+Gameplay SHALL send a Notification when a Move ends the Game, to the Player who did not make it.
+
+#### Scenario: Opponent resigns
+
+- **WHEN** Black resigns
+- **THEN** White gets a Notification that the Game has ended
+
+#### Scenario: Last Pass
+
+- **WHEN** White's Pass ends the Game
+- **THEN** Black gets a Notification that the Game has ended
+
+### Requirement: Tolerate browsers that cannot be reached
+
+A browser that cannot be reached SHALL NOT keep others from getting the Notification.
+
+#### Scenario: Address no longer works
+
+- **WHEN** a push service says that an address no longer exists
+- **THEN** Gameplay forgets it, and the Player's other browsers get the Notification

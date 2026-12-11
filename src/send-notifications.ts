@@ -1,9 +1,9 @@
 import type { Engine } from "@pstephenwille/go-game-engine";
 import type { DynamoDBStreamEvent } from "aws-lambda";
-import type { AlertSubscriptionStore } from "./alert-subscription-store.ts";
 import { colorToMove, type GameRecord } from "./game.ts";
 import { readGameChange } from "./game-change.ts";
-import type { Alert, Push } from "./push.ts";
+import type { NotificationSubscriptionStore } from "./notification-subscription-store.ts";
+import type { Notification, Push } from "./push.ts";
 
 /** Whoever did not make the last Move, even when that Move ended the Game. */
 function waitingPlayer(game: GameRecord): string {
@@ -12,21 +12,21 @@ function waitingPlayer(game: GameRecord): string {
     : game.whitePlayerId;
 }
 
-export function createAlertSender(
-  subscriptions: AlertSubscriptionStore,
+export function createNotificationSender(
+  subscriptions: NotificationSubscriptionStore,
   engine: Engine,
   push: Push,
 ) {
-  async function alertAbout(game: GameRecord): Promise<void> {
+  async function notificationAbout(game: GameRecord): Promise<void> {
     const playerId = waitingPlayer(game);
-    const alert: Alert = {
-      type: "Alert",
+    const notification: Notification = {
+      type: "Notification",
       gameId: game.gameId,
       reason: engine.gameEnd(game) ? "game-ended" : "your-turn",
     };
     await settleAll(
       (await subscriptions.listFor(playerId)).map(async (subscription) => {
-        const outcome = await push(subscription, alert);
+        const outcome = await push(subscription, notification);
         if (outcome === "gone") {
           await subscriptions.remove(playerId, subscription.endpoint);
         }
@@ -41,12 +41,12 @@ export function createAlertSender(
     await settleAll(
       changes
         .filter(({ isNewGame, newMoves }) => isNewGame || newMoves.length > 0)
-        .map(({ game }) => alertAbout(game)),
+        .map(({ game }) => notificationAbout(game)),
     );
   };
 }
 
-/** Lets every Alert go out before one that failed makes the batch be retried. */
+/** Lets every Notification go out before one that failed makes the batch be retried. */
 async function settleAll(sends: Promise<void>[]): Promise<void> {
   const outcomes = await Promise.allSettled(sends);
   const failure = outcomes.find((outcome) => outcome.status === "rejected");

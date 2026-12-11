@@ -1,7 +1,7 @@
 import { setTimeout as wait } from "node:timers/promises";
-import type { AlertSubscription } from "../src/alert-subscription-store.ts";
 import type { Placement, Point } from "../src/game.ts";
 import type { PlayedGame } from "../src/game-store.ts";
+import type { NotificationSubscription } from "../src/notification-subscription-store.ts";
 import type { Deployment } from "./deployment.ts";
 
 const CREATION_ATTEMPTS = 60;
@@ -65,21 +65,30 @@ export function placeStone(
   return request("POST", url, token, { moveNumber, point });
 }
 
-export function turnOnAlerts(
+export function turnOnNotifications(
   { apiUrl }: Deployment,
   token: string,
-  subscription: AlertSubscription,
+  subscription: NotificationSubscription,
 ): Promise<Response> {
-  return request("PUT", `${apiUrl}/alert-subscription`, token, subscription);
+  return request(
+    "PUT",
+    `${apiUrl}/notification-subscription`,
+    token,
+    subscription,
+  );
 }
 
-export function turnOffAlerts(
+export function turnOffNotifications(
   { apiUrl }: Deployment,
   token: string,
-  { endpoint }: AlertSubscription,
+  { endpoint }: NotificationSubscription,
 ): Promise<Response> {
   const query = new URLSearchParams({ endpoint });
-  return request("DELETE", `${apiUrl}/alert-subscription?${query}`, token);
+  return request(
+    "DELETE",
+    `${apiUrl}/notification-subscription?${query}`,
+    token,
+  );
 }
 
 async function waitUntilCreated(

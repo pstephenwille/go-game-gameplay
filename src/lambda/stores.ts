@@ -1,6 +1,6 @@
-import { AlertSubscriptionStore } from "../alert-subscription-store.ts";
 import { ConnectionStore } from "../connection-store.ts";
 import { GameStore } from "../game-store.ts";
+import { NotificationSubscriptionStore } from "../notification-subscription-store.ts";
 import { database } from "./database.ts";
 import { requiredEnvironment } from "./required-environment.ts";
 
@@ -15,9 +15,9 @@ export function openConnections(): ConnectionStore {
   );
 }
 
-export function openAlertSubscriptions(): AlertSubscriptionStore {
-  return new AlertSubscriptionStore(
+export function openNotificationSubscriptions(): NotificationSubscriptionStore {
+  return new NotificationSubscriptionStore(
     database,
-    requiredEnvironment("ALERT_SUBSCRIPTIONS_TABLE"),
+    requiredEnvironment("NOTIFICATION_SUBSCRIPTIONS_TABLE"),
   );
 }
