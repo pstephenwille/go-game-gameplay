@@ -2,7 +2,7 @@ const PROBLEMS = {
   unauthenticated: { status: 401, title: "Sign in as a Player" },
   "malformed-request": {
     status: 400,
-    title: "The request is not a Placement",
+    title: "The request is not one Gameplay understands",
   },
   "not-your-game": {
     status: 403,
@@ -14,6 +14,7 @@ const PROBLEMS = {
     status: 409,
     title: "That is not the next move number",
   },
+  "game-ended": { status: 409, title: "The Game has ended" },
   "point-off-board": { status: 422, title: "That Point is off the Board" },
   "point-occupied": { status: 422, title: "That Point already has a Stone" },
   "self-capture": {

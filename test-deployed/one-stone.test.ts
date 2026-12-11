@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { stonePlacedProblems } from "../test/support/gameplay-contract.ts";
+import { eventProblems } from "../test/support/gameplay-contract.ts";
 import { type SignedInAccount, TemporaryAccounts } from "./accounts.ts";
 import {
   type DeployedGame,
@@ -83,7 +83,7 @@ test("Black's Stone reaches both connected Players", async () => {
   expect(response.status).toBe(201);
 
   const { event } = await white.stone(1);
-  expect(stonePlacedProblems(event)).toBe("");
+  expect(eventProblems(event)).toBe("");
   expect(event).toEqual({
     type: "StonePlaced",
     gameId,

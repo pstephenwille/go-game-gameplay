@@ -1,3 +1,6 @@
+import nextMoveSchema from "@pstephenwille/go-game-domain/contracts/gameplay/schemas/next-move-request.schema.json" with {
+  type: "json",
+};
 import pointSchema from "@pstephenwille/go-game-domain/contracts/gameplay/schemas/point.schema.json" with {
   type: "json",
 };
@@ -10,7 +13,15 @@ export interface PlacementRequest {
   point: Point;
 }
 
-const isPlacementRequest = new Ajv2020().compile<PlacementRequest>({
+export interface NextMoveRequest {
+  moveNumber: number;
+}
+
+const ajv = new Ajv2020();
+
+const isNextMoveRequest = ajv.compile<NextMoveRequest>(nextMoveSchema);
+
+const isPlacementRequest = ajv.compile<PlacementRequest>({
   type: "object",
   required: ["moveNumber", "point"],
   additionalProperties: false,
@@ -23,6 +34,14 @@ const isPlacementRequest = new Ajv2020().compile<PlacementRequest>({
 export function parsePlacementRequest(body: string): PlacementRequest {
   const request = parseJson(body);
   if (!isPlacementRequest(request)) {
+    throw new GameplayProblem("malformed-request");
+  }
+  return request;
+}
+
+export function parseNextMoveRequest(body: string): NextMoveRequest {
+  const request = parseJson(body);
+  if (!isNextMoveRequest(request)) {
     throw new GameplayProblem("malformed-request");
   }
   return request;

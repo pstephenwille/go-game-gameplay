@@ -4,8 +4,14 @@ import { Hono } from "hono";
 import { findSeat } from "./find-seat.ts";
 import type { GameStore } from "./game-store.ts";
 import { GameplayProblem } from "./gameplay-problem.ts";
+import { parseNextMoveRequest, parsePlacementRequest } from "./move-request.ts";
+import { passOrResign } from "./pass-or-resign.ts";
 import { placeStone } from "./place-stone.ts";
-import { parsePlacementRequest } from "./placement-request.ts";
+
+const MOVES_WITHOUT_STONES = [
+  ["passes", "pass"],
+  ["resignations", "resignation"],
+] as const;
 
 interface Environment {
   Bindings: { event: APIGatewayProxyEventV2WithJWTAuthorizer };
@@ -41,6 +47,19 @@ export function createApp(games: GameStore, engine: Engine) {
     const placement = await placeStone(games, engine, seat, request);
     return context.json(placement, 201);
   });
+
+  for (const [path, type] of MOVES_WITHOUT_STONES) {
+    app.post(`/games/:gameId/${path}`, async (context) => {
+      const request = parseNextMoveRequest(await context.req.text());
+      const seat = await findSeat(
+        games,
+        context.req.param("gameId"),
+        context.get("playerId"),
+      );
+      const move = await passOrResign(games, engine, seat, type, request);
+      return context.json(move, 201);
+    });
+  }
 
   app.onError((error, context) => {
     if (!(error instanceof GameplayProblem)) throw error;
