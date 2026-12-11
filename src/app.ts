@@ -1,12 +1,15 @@
 import type { Engine } from "@pstephenwille/go-game-engine";
 import type { APIGatewayProxyEventV2WithJWTAuthorizer } from "aws-lambda";
 import { Hono } from "hono";
-import { parseAlertSubscription, parseEndpoint } from "./alert-request.ts";
-import type { AlertSubscriptionStore } from "./alert-subscription-store.ts";
 import { findSeat } from "./find-seat.ts";
 import type { GameStore } from "./game-store.ts";
 import { GameplayProblem } from "./gameplay-problem.ts";
 import { parseNextMoveRequest, parsePlacementRequest } from "./move-request.ts";
+import {
+  parseEndpoint,
+  parseNotificationSubscription,
+} from "./notification-request.ts";
+import type { NotificationSubscriptionStore } from "./notification-subscription-store.ts";
 import { passOrResign } from "./pass-or-resign.ts";
 import { placeStone } from "./place-stone.ts";
 
@@ -23,7 +26,7 @@ interface Environment {
 export function createApp(
   games: GameStore,
   engine: Engine,
-  subscriptions: AlertSubscriptionStore,
+  subscriptions: NotificationSubscriptionStore,
 ) {
   const app = new Hono<Environment>();
 
@@ -71,13 +74,15 @@ export function createApp(
     });
   }
 
-  app.put("/alert-subscription", async (context) => {
-    const subscription = parseAlertSubscription(await context.req.text());
+  app.put("/notification-subscription", async (context) => {
+    const subscription = parseNotificationSubscription(
+      await context.req.text(),
+    );
     await subscriptions.save(context.get("playerId"), subscription);
     return context.body(null, 204);
   });
 
-  app.delete("/alert-subscription", async (context) => {
+  app.delete("/notification-subscription", async (context) => {
     const endpoint = parseEndpoint(context.req.query("endpoint"));
     await subscriptions.remove(context.get("playerId"), endpoint);
     return context.body(null, 204);

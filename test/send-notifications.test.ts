@@ -3,13 +3,13 @@ import { loadEngine } from "@pstephenwille/go-game-engine";
 import type { DynamoDBRecord } from "aws-lambda";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { generateVAPIDKeys } from "web-push";
-import {
-  type AlertSubscription,
-  AlertSubscriptionStore,
-} from "../src/alert-subscription-store.ts";
 import type { GameRecord, Move } from "../src/game.ts";
+import {
+  type NotificationSubscription,
+  NotificationSubscriptionStore,
+} from "../src/notification-subscription-store.ts";
 import { createPush } from "../src/push.ts";
-import { createAlertSender } from "../src/send-alerts.ts";
+import { createNotificationSender } from "../src/send-notifications.ts";
 import { newGame } from "./support/gameplay-api.ts";
 import { schemaProblems } from "./support/gameplay-contract.ts";
 import {
@@ -18,12 +18,12 @@ import {
 } from "./support/push-service.ts";
 import {
   connectToDynamoDbLocal,
-  createAlertSubscriptionsTable,
+  createNotificationSubscriptionsTable,
 } from "./support/tables.ts";
 
 const { gameId, blackPlayerId, whitePlayerId, boardSize } = newGame();
-const yourTurn = { type: "Alert", gameId, reason: "your-turn" };
-const gameEnded = { type: "Alert", gameId, reason: "game-ended" };
+const yourTurn = { type: "Notification", gameId, reason: "your-turn" };
+const gameEnded = { type: "Notification", gameId, reason: "game-ended" };
 
 const blackStone: Move = {
   type: "placement",
@@ -40,18 +40,18 @@ const blackResigns: Move = {
 };
 
 let pushService: FakePushService;
-let subscriptions: AlertSubscriptionStore;
-let black: AlertSubscription;
-let white: AlertSubscription;
-let whitePhone: AlertSubscription;
+let subscriptions: NotificationSubscriptionStore;
+let black: NotificationSubscription;
+let white: NotificationSubscription;
+let whitePhone: NotificationSubscription;
 let send: (...records: DynamoDBRecord[]) => Promise<void>;
 
 beforeEach(async () => {
   pushService = await startFakePushService();
   const database = connectToDynamoDbLocal();
-  subscriptions = new AlertSubscriptionStore(
+  subscriptions = new NotificationSubscriptionStore(
     database,
-    await createAlertSubscriptionsTable(database),
+    await createNotificationSubscriptionsTable(database),
   );
   black = pushService.newBrowser();
   white = pushService.newBrowser();
@@ -64,7 +64,11 @@ beforeEach(async () => {
     subject: "https://go.example",
     ...generateVAPIDKeys(),
   });
-  const sender = createAlertSender(subscriptions, await loadEngine(), push);
+  const sender = createNotificationSender(
+    subscriptions,
+    await loadEngine(),
+    push,
+  );
   send = (...Records) => sender({ Records });
 });
 
@@ -90,23 +94,23 @@ function recorded(...moves: Move[]): DynamoDBRecord {
   };
 }
 
-test("a Stone alerts all of the other Player's browsers", async () => {
+test("a Stone notifies all of the other Player's browsers", async () => {
   await send(recorded(blackStone));
 
   expect(pushService.received(white)).toEqual([yourTurn]);
   expect(pushService.received(whitePhone)).toEqual([yourTurn]);
   expect(pushService.received(black)).toEqual([]);
-  expect(schemaProblems("alert", yourTurn)).toBe("");
+  expect(schemaProblems("notification", yourTurn)).toBe("");
 });
 
-test("a Pass that leaves the Game going alerts the other Player", async () => {
+test("a Pass that leaves the Game going notifies the other Player", async () => {
   await send(recorded(blackPass));
 
   expect(pushService.received(white)).toEqual([yourTurn]);
   expect(pushService.received(black)).toEqual([]);
 });
 
-test("a new Game alerts Black", async () => {
+test("a new Game notifies Black", async () => {
   await send({ dynamodb: { NewImage: image() } });
 
   expect(pushService.received(black)).toEqual([yourTurn]);
@@ -118,7 +122,7 @@ test("a Resignation tells the other Player that the Game has ended", async () =>
 
   expect(pushService.received(white)).toEqual([gameEnded]);
   expect(pushService.received(black)).toEqual([]);
-  expect(schemaProblems("alert", gameEnded)).toBe("");
+  expect(schemaProblems("notification", gameEnded)).toBe("");
 });
 
 test("White's last Pass tells Black that the Game has ended", async () => {
@@ -134,14 +138,14 @@ test.each([
     "changed without a Move",
     { OldImage: image(blackStone), NewImage: image(blackStone) },
   ],
-])("a Game that is %s alerts no one", async (_change, dynamodb) => {
+])("a Game that is %s notifies no one", async (_change, dynamodb) => {
   await send({ dynamodb });
 
   expect(pushService.received(black)).toEqual([]);
   expect(pushService.received(white)).toEqual([]);
 });
 
-test("a later Alert about a Game replaces one that is still waiting", async () => {
+test("a later Notification about a Game replaces one that is still waiting", async () => {
   await send(recorded(blackStone));
 
   expect(pushService.lastHeaders().topic).toBe(gameId.replaceAll("-", ""));
@@ -159,7 +163,7 @@ test.each([404, 410])(
   },
 );
 
-test("a failed Alert still reaches the others, and is retried", async () => {
+test("a failed Notification still reaches the others, and is retried", async () => {
   pushService.answer(white, 503);
 
   await expect(send(recorded(blackStone))).rejects.toThrow(/503/);
@@ -168,7 +172,7 @@ test("a failed Alert still reaches the others, and is retried", async () => {
   expect(await subscriptions.listFor(whitePlayerId)).toHaveLength(2);
 });
 
-test("a failed Alert does not hold up another Game change", async () => {
+test("a failed Notification does not hold up another Game change", async () => {
   pushService.answer(white, 503);
 
   await expect(

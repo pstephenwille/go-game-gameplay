@@ -12,8 +12,8 @@ const FUNCTION_DEFAULTS = {
   runtime: "nodejs24.x",
 } as const;
 const LONGEST_PUSH_RETRY_SECONDS = 60;
-const LONGEST_ALERT_RETRY_SECONDS = 60 * 60;
-const MOST_ALERT_RETRIES = 2;
+const LONGEST_NOTIFICATION_RETRY_SECONDS = 60 * 60;
+const MOST_NOTIFICATION_RETRIES = 2;
 /** Push services are told who sends to them. */
 const SITE_URL = "https://d29ndho0eukeqh.cloudfront.net";
 const FAILED_EVENT_RETENTION_SECONDS = 14 * 24 * 60 * 60;
@@ -37,9 +37,9 @@ export default $config({
         name: `/go-game/${$app.stage}/players/${name}`,
       }).insecureValue;
     }
-    function alertKey(half: "public" | "private") {
+    function notificationKey(half: "public" | "private") {
       return aws.ssm.getParameterOutput({
-        name: `/go-game/${$app.stage}/gameplay/alert-${half}-key`,
+        name: `/go-game/${$app.stage}/gameplay/notification-${half}-key`,
       }).value;
     }
     const userPoolId = playersParameter("user-pool-id");
@@ -65,11 +65,14 @@ export default $config({
       ttl: "expiresAt",
     });
 
-    const alertSubscriptionsTable = new sst.aws.Dynamo("AlertSubscriptions", {
-      fields: { endpoint: "string", playerId: "string" },
-      primaryIndex: { hashKey: "endpoint" },
-      globalIndexes: { Player: { hashKey: "playerId" } },
-    });
+    const notificationSubscriptionsTable = new sst.aws.Dynamo(
+      "NotificationSubscriptions",
+      {
+        fields: { endpoint: "string", playerId: "string" },
+        primaryIndex: { hashKey: "endpoint" },
+        globalIndexes: { Player: { hashKey: "playerId" } },
+      },
+    );
 
     const failedGameStarts = new sst.aws.Queue("FailedGameStarts", {
       transform: {
@@ -132,7 +135,7 @@ export default $config({
       nodejs: { install: ["@pstephenwille/go-game-engine"] },
       environment: {
         GAMES_TABLE: gamesTable.name,
-        ALERT_SUBSCRIPTIONS_TABLE: alertSubscriptionsTable.name,
+        NOTIFICATION_SUBSCRIPTIONS_TABLE: notificationSubscriptionsTable.name,
       },
       permissions: [
         {
@@ -145,7 +148,7 @@ export default $config({
         },
         {
           actions: ["dynamodb:PutItem", "dynamodb:DeleteItem"],
-          resources: [alertSubscriptionsTable.arn],
+          resources: [notificationSubscriptionsTable.arn],
         },
       ],
     });
@@ -220,35 +223,37 @@ export default $config({
       maximumRecordAgeInSeconds: LONGEST_PUSH_RETRY_SECONDS,
     });
 
-    const sendAlerts = new sst.aws.Function("SendAlerts", {
+    const sendNotifications = new sst.aws.Function("SendNotifications", {
       ...FUNCTION_DEFAULTS,
-      handler: "src/lambda/send-alerts.handler",
+      handler: "src/lambda/send-notifications.handler",
       timeout: "1 minute",
       nodejs: { install: ["@pstephenwille/go-game-engine"] },
       environment: {
-        ALERT_SUBSCRIPTIONS_TABLE: alertSubscriptionsTable.name,
+        NOTIFICATION_SUBSCRIPTIONS_TABLE: notificationSubscriptionsTable.name,
         SITE_URL,
-        ALERT_PUBLIC_KEY: alertKey("public"),
-        ALERT_PRIVATE_KEY: alertKey("private"),
+        NOTIFICATION_PUBLIC_KEY: notificationKey("public"),
+        NOTIFICATION_PRIVATE_KEY: notificationKey("private"),
       },
       permissions: [
         {
           actions: ["dynamodb:Query"],
-          resources: [$interpolate`${alertSubscriptionsTable.arn}/index/*`],
+          resources: [
+            $interpolate`${notificationSubscriptionsTable.arn}/index/*`,
+          ],
         },
         {
           actions: ["dynamodb:DeleteItem"],
-          resources: [alertSubscriptionsTable.arn],
+          resources: [notificationSubscriptionsTable.arn],
         },
         readGamesStream,
       ],
     });
-    new aws.lambda.EventSourceMapping("AlertedMoves", {
+    new aws.lambda.EventSourceMapping("NotifiedMoves", {
       eventSourceArn: gamesTable.nodes.table.streamArn,
-      functionName: sendAlerts.name,
+      functionName: sendNotifications.name,
       startingPosition: "LATEST",
-      maximumRecordAgeInSeconds: LONGEST_ALERT_RETRY_SECONDS,
-      maximumRetryAttempts: MOST_ALERT_RETRIES,
+      maximumRecordAgeInSeconds: LONGEST_NOTIFICATION_RETRY_SECONDS,
+      maximumRetryAttempts: MOST_NOTIFICATION_RETRIES,
     });
 
     const published = {

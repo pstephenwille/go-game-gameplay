@@ -1,11 +1,11 @@
 import { generateRequestDetails } from "web-push";
-import type { AlertSubscription } from "./alert-subscription-store.ts";
+import type { NotificationSubscription } from "./notification-subscription-store.ts";
 
 const LONGEST_WAIT_MILLISECONDS = 5000;
 const GONE_STATUSES = [404, 410];
 
-export interface Alert {
-  type: "Alert";
+export interface Notification {
+  type: "Notification";
   gameId: string;
   reason: "your-turn" | "game-ended";
 }
@@ -17,21 +17,21 @@ export interface SigningKey {
 }
 
 export type Push = (
-  subscription: AlertSubscription,
-  alert: Alert,
+  subscription: NotificationSubscription,
+  notification: Notification,
 ) => Promise<"sent" | "gone">;
 
 /** A push service keeps only the newest waiting message of each topic. */
-function topicOf({ gameId }: Alert): string {
+function topicOf({ gameId }: Notification): string {
   return gameId.replaceAll("-", "");
 }
 
 export function createPush(vapidDetails: SigningKey): Push {
-  return async (subscription, alert) => {
+  return async (subscription, notification) => {
     const { endpoint, method, headers, body } = generateRequestDetails(
       subscription,
-      JSON.stringify(alert),
-      { vapidDetails, topic: topicOf(alert), urgency: "high" },
+      JSON.stringify(notification),
+      { vapidDetails, topic: topicOf(notification), urgency: "high" },
     );
     const response = await fetch(endpoint, {
       method,

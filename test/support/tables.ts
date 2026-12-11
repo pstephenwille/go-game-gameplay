@@ -51,7 +51,7 @@ export function createGamesTable(
   return createIndexedTable(database, "gameId", PLAYER_INDEXES);
 }
 
-export function createAlertSubscriptionsTable(
+export function createNotificationSubscriptionsTable(
   database: DynamoDBDocumentClient,
 ): Promise<string> {
   return createIndexedTable(database, "endpoint", [
