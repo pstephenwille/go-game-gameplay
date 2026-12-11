@@ -151,6 +151,31 @@ test("a Stone cannot be placed off the Board", async () => {
   expect(await recordedMoves()).toEqual([]);
 });
 
+test("Self-Capture is rejected, and it is still that Player's turn", async () => {
+  await black(1, { column: 2, row: 1 });
+  await white(2, FAR_CORNER);
+  await black(3, { column: 1, row: 2 });
+
+  const reply = await white(4, { column: 1, row: 1 });
+
+  expect(reply.status).toBe(422);
+  expect(reply.body.code).toBe("self-capture");
+  expect((await white(4, CENTER)).status).toBe(201);
+});
+
+test("a Stone can be placed where one was captured", async () => {
+  const corner = { column: 1, row: 1 };
+  await black(1, { column: 2, row: 1 });
+  await white(2, corner);
+  await black(3, { column: 1, row: 2 });
+  await white(4, FAR_CORNER);
+
+  const reply = await black(5, corner);
+
+  expect(reply.status).toBe(201);
+  expect(await recordedMoves()).toHaveLength(5);
+});
+
 test.each([
   ["is not JSON", "Black at the center"],
   ["is empty", ""],

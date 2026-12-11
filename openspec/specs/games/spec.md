@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Creates each Game when Players announces it, and lets its two Players read its Game Record. Requests, responses and problem codes are those of the Gameplay contract in `@pstephenwille/go-game-domain` 0.3.
+Creates each Game when Players announces it, and lets its two Players read its Game Record. Requests, responses and problem codes are those of the Gameplay contract in `@pstephenwille/go-game-domain` 0.4.
 
 ## Requirements
 
