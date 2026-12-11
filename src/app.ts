@@ -28,6 +28,10 @@ export function createApp(games: GameStore, engine: Engine) {
     await next();
   });
 
+  app.get("/games", async (context) =>
+    context.json({ games: await games.listFor(context.get("playerId")) }),
+  );
+
   app.get("/games/:gameId", async (context) => {
     const { game } = await findSeat(
       games,

@@ -1,5 +1,6 @@
 import { setTimeout as wait } from "node:timers/promises";
 import type { Placement, Point } from "../src/game.ts";
+import type { PlayedGame } from "../src/game-store.ts";
 import type { Deployment } from "./deployment.ts";
 
 const CREATION_ATTEMPTS = 60;
@@ -40,6 +41,16 @@ export function readGame(
   token?: string,
 ): Promise<Response> {
   return request("GET", `${apiUrl}/games/${gameId}`, token);
+}
+
+export async function readGameIds(
+  { apiUrl }: Deployment,
+  token: string,
+): Promise<string[]> {
+  const response = await request("GET", `${apiUrl}/games`, token);
+  if (!response.ok) throw new Error(`Gameplay answered ${response.status}`);
+  const { games } = (await response.json()) as { games: PlayedGame[] };
+  return games.map(({ game }) => game.gameId);
 }
 
 export function placeStone(

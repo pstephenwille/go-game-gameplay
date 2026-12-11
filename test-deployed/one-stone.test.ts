@@ -6,11 +6,13 @@ import {
   type DeployedGame,
   placeStone,
   readGame,
+  readGameIds,
   startGame,
 } from "./deployed-game.ts";
 import { type Deployment, findDeployment } from "./deployment.ts";
 import { connect } from "./live-connection.ts";
 
+const LISTING_PATIENCE = { timeout: 10_000, interval: 500 };
 const CENTER = { column: 5, row: 5 };
 
 let deployment: Deployment;
@@ -54,6 +56,17 @@ test("a request with an access token is unauthenticated", async () => {
 
   expect(response.status).toBe(401);
   expect(await response.json()).toMatchObject({ code: "unauthenticated" });
+});
+
+test("a Game is listed for both of its Players, and no one else", async () => {
+  const { gameId, blackToken, whiteToken } = game;
+
+  for (const token of [blackToken, whiteToken]) {
+    await expect
+      .poll(() => readGameIds(deployment, token), LISTING_PATIENCE)
+      .toEqual([gameId]);
+  }
+  expect(await readGameIds(deployment, stranger.identityToken)).toEqual([]);
 });
 
 test("only a Game's Players can connect to it, with a real token", async () => {

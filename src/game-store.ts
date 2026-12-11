@@ -3,25 +3,52 @@ import {
   type DynamoDBDocumentClient,
   GetCommand,
   PutCommand,
+  paginateQuery,
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
 import type { GameRecord, Move } from "./game.ts";
 
+const PLAYER_INDEXES = [
+  { IndexName: "BlackPlayer", playerField: "blackPlayerId" },
+  { IndexName: "WhitePlayer", playerField: "whitePlayerId" },
+];
+
+export interface PlayedGame {
+  game: GameRecord;
+  lastPlayedAt: string;
+}
+
+interface StoredGame extends GameRecord {
+  lastPlayedAt: string;
+}
+
+/** Keeps the date out of the Game Record, whose contract has no place for it. */
+function readStored({ lastPlayedAt, ...game }: StoredGame): PlayedGame {
+  return { game, lastPlayedAt };
+}
+
 export class GameStore {
   readonly #database: DynamoDBDocumentClient;
   readonly #tableName: string;
+  readonly #now: () => Date;
 
-  constructor(database: DynamoDBDocumentClient, tableName: string) {
+  constructor(
+    database: DynamoDBDocumentClient,
+    tableName: string,
+    now: () => Date = () => new Date(),
+  ) {
     this.#database = database;
     this.#tableName = tableName;
+    this.#now = now;
   }
 
   async addIfNew(game: GameRecord): Promise<void> {
+    const stored: StoredGame = { ...game, lastPlayedAt: this.#timestamp() };
     try {
       await this.#database.send(
         new PutCommand({
           TableName: this.#tableName,
-          Item: game,
+          Item: stored,
           ConditionExpression: "attribute_not_exists(gameId)",
         }),
       );
@@ -38,7 +65,38 @@ export class GameStore {
         ConsistentRead: true,
       }),
     );
-    return Item as GameRecord | undefined;
+    return Item && readStored(Item as StoredGame).game;
+  }
+
+  async listFor(playerId: string): Promise<PlayedGame[]> {
+    const gamesByColor = await Promise.all(
+      PLAYER_INDEXES.map((index) => this.#listIn(index, playerId)),
+    );
+    return gamesByColor.flat();
+  }
+
+  async #listIn(
+    { IndexName, playerField }: (typeof PLAYER_INDEXES)[number],
+    playerId: string,
+  ): Promise<PlayedGame[]> {
+    const games: PlayedGame[] = [];
+    const pages = paginateQuery(
+      { client: this.#database },
+      {
+        TableName: this.#tableName,
+        IndexName,
+        KeyConditionExpression: `${playerField} = :playerId`,
+        ExpressionAttributeValues: { ":playerId": playerId },
+      },
+    );
+    for await (const { Items = [] } of pages) {
+      games.push(...(Items as StoredGame[]).map(readStored));
+    }
+    return games;
+  }
+
+  #timestamp(): string {
+    return this.#now().toISOString();
   }
 
   async recordIfNext(gameId: string, move: Move): Promise<boolean> {
@@ -47,10 +105,12 @@ export class GameStore {
         new UpdateCommand({
           TableName: this.#tableName,
           Key: { gameId },
-          UpdateExpression: "SET moves = list_append(moves, :newMoves)",
+          UpdateExpression:
+            "SET moves = list_append(moves, :newMoves), lastPlayedAt = :playedAt",
           ConditionExpression: "size(moves) = :earlierMoves",
           ExpressionAttributeValues: {
             ":newMoves": [move],
+            ":playedAt": this.#timestamp(),
             ":earlierMoves": move.moveNumber - 1,
           },
         }),

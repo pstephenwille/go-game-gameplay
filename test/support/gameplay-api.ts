@@ -3,12 +3,18 @@ import { loadEngine } from "@pstephenwille/go-game-engine";
 import type { EventBridgeEvent } from "aws-lambda";
 import { createApp } from "../../src/app.ts";
 import { createGameStartHandler } from "../../src/create-game.ts";
-import type { GameStarted, Move, Point } from "../../src/game.ts";
+import type { GameRecord, GameStarted, Move, Point } from "../../src/game.ts";
 import { GameStore } from "../../src/game-store.ts";
 import { assertMatchesContract } from "./gameplay-contract.ts";
-import { connectToDynamoDbLocal, createTable } from "./tables.ts";
+import { connectToDynamoDbLocal, createGamesTable } from "./tables.ts";
+
+interface ListedGame {
+  game: GameRecord;
+  lastPlayedAt: string;
+}
 
 interface ReplyBody {
+  games?: ListedGame[];
   code?: string;
   moves?: Move[];
 }
@@ -22,6 +28,8 @@ export interface Reply {
 
 export interface GameplayApi {
   announceGame(gameStarted: GameStarted): Promise<void>;
+  readGames(playerId: string): Promise<Reply>;
+  readGamesWithoutPlayerId(): Promise<Reply>;
   readGame(playerId: string, gameId: string): Promise<Reply>;
   readGameWithoutPlayerId(gameId: string): Promise<Reply>;
   placeStone(
@@ -55,9 +63,9 @@ export function newGame(): GameStarted {
   };
 }
 
-export async function startGameplayApi(): Promise<GameplayApi> {
+export async function startGameplayApi(now?: () => Date): Promise<GameplayApi> {
   const database = connectToDynamoDbLocal();
-  const games = new GameStore(database, await createTable(database, "gameId"));
+  const games = new GameStore(database, await createGamesTable(database), now);
   const app = createApp(games, await loadEngine());
   const createGame = createGameStartHandler(games);
 
@@ -101,6 +109,8 @@ export async function startGameplayApi(): Promise<GameplayApi> {
   return {
     announceGame: (detail) =>
       createGame({ detail } as EventBridgeEvent<"GameStarted", GameStarted>),
+    readGames: (playerId) => send("get", "/games", "/games", { playerId }),
+    readGamesWithoutPlayerId: () => send("get", "/games", "/games", {}),
     readGame: (playerId, gameId) => readGame(gameId, { playerId }),
     readGameWithoutPlayerId: (gameId) => readGame(gameId, {}),
     placeStone: (playerId, gameId, moveNumber, point) =>
