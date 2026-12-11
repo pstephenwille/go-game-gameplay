@@ -38,8 +38,16 @@ export default $config({
     const testClientId = playersParameter("test-client-id");
 
     const gamesTable = new sst.aws.Dynamo("Games", {
-      fields: { gameId: "string" },
+      fields: {
+        gameId: "string",
+        blackPlayerId: "string",
+        whitePlayerId: "string",
+      },
       primaryIndex: { hashKey: "gameId" },
+      globalIndexes: {
+        BlackPlayer: { hashKey: "blackPlayerId" },
+        WhitePlayer: { hashKey: "whitePlayerId" },
+      },
       stream: "new-and-old-images",
     });
     const connectionsTable = new sst.aws.Dynamo("Connections", {
@@ -110,6 +118,10 @@ export default $config({
         {
           actions: ["dynamodb:GetItem", "dynamodb:UpdateItem"],
           resources: [gamesTable.arn],
+        },
+        {
+          actions: ["dynamodb:Query"],
+          resources: [$interpolate`${gamesTable.arn}/index/*`],
         },
       ],
     });
