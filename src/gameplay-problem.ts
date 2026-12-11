@@ -16,6 +16,10 @@ const PROBLEMS = {
   },
   "point-off-board": { status: 422, title: "That Point is off the Board" },
   "point-occupied": { status: 422, title: "That Point already has a Stone" },
+  "self-capture": {
+    status: 422,
+    title: "That Placement would leave your Stones with no Liberties",
+  },
 } as const;
 
 export type ProblemCode = keyof typeof PROBLEMS;
