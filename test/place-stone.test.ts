@@ -163,6 +163,22 @@ test("Self-Capture is rejected, and it is still that Player's turn", async () =>
   expect((await white(4, CENTER)).status).toBe(201);
 });
 
+test("Situational Superko is enforced, and it is still that Player's turn", async () => {
+  const retakenPoint = { column: 2, row: 1 };
+  await black(1, { column: 1, row: 2 });
+  await white(2, { column: 3, row: 1 });
+  await black(3, retakenPoint);
+  await white(4, { column: 2, row: 2 });
+  await black(5, FAR_CORNER);
+  await white(6, { column: 1, row: 1 });
+
+  const reply = await black(7, retakenPoint);
+
+  expect(reply.status).toBe(422);
+  expect(reply.body.code).toBe("situational-superko");
+  expect((await black(7, CENTER)).status).toBe(201);
+});
+
 test("a Stone can be placed where one was captured", async () => {
   const corner = { column: 1, row: 1 };
   await black(1, { column: 2, row: 1 });
