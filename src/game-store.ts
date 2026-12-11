@@ -5,7 +5,7 @@ import {
   PutCommand,
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
-import type { GameRecord, Placement } from "./game.ts";
+import type { GameRecord, Move } from "./game.ts";
 
 export class GameStore {
   readonly #database: DynamoDBDocumentClient;
@@ -41,17 +41,17 @@ export class GameStore {
     return Item as GameRecord | undefined;
   }
 
-  async recordIfNext(gameId: string, placement: Placement): Promise<boolean> {
+  async recordIfNext(gameId: string, move: Move): Promise<boolean> {
     try {
       await this.#database.send(
         new UpdateCommand({
           TableName: this.#tableName,
           Key: { gameId },
-          UpdateExpression: "SET moves = list_append(moves, :placements)",
+          UpdateExpression: "SET moves = list_append(moves, :newMoves)",
           ConditionExpression: "size(moves) = :earlierMoves",
           ExpressionAttributeValues: {
-            ":placements": [placement],
-            ":earlierMoves": placement.moveNumber - 1,
+            ":newMoves": [move],
+            ":earlierMoves": move.moveNumber - 1,
           },
         }),
       );

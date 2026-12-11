@@ -116,3 +116,12 @@ A Placement the rules engine reports as breaking Situational Superko SHALL be re
 
 - **WHEN** a Player's Placement would undo the capture of one Stone and restore the Board
 - **THEN** it is rejected with status 422 and the code `situational-superko`, and it is still their turn
+
+### Requirement: Reject a Placement after Game End
+
+Once the rules engine reports that the Game has ended, a Placement SHALL be rejected as `game-ended`, and not recorded.
+
+#### Scenario: Placement after Game End
+
+- **WHEN** the Game has ended and a Player places a Stone
+- **THEN** it is rejected with status 409 and the code `game-ended`

@@ -12,12 +12,26 @@ export interface Placement {
   point: Point;
 }
 
+export interface Pass {
+  type: "pass";
+  moveNumber: number;
+  color: Color;
+}
+
+export interface Resignation {
+  type: "resignation";
+  moveNumber: number;
+  color: Color;
+}
+
+export type Move = Placement | Pass | Resignation;
+
 export interface GameRecord {
   gameId: string;
   blackPlayerId: string;
   whitePlayerId: string;
   boardSize: number;
-  moves: Placement[];
+  moves: Move[];
 }
 
 export interface GameStarted {

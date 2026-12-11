@@ -2,15 +2,15 @@ import { randomUUID } from "node:crypto";
 import { marshall } from "@aws-sdk/util-dynamodb";
 import type { DynamoDBRecord } from "aws-lambda";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { createStoneAnnouncer } from "../src/announce-stones.ts";
+import { createMoveAnnouncer } from "../src/announce-moves.ts";
 import { ConnectionStore } from "../src/connection-store.ts";
-import type { GameRecord, Placement } from "../src/game.ts";
+import type { GameRecord, Move, Placement } from "../src/game.ts";
 import {
   type FakeConnections,
   startFakeConnections,
 } from "./support/connections.ts";
 import { newGame } from "./support/gameplay-api.ts";
-import { stonePlacedProblems } from "./support/gameplay-contract.ts";
+import { eventProblems } from "./support/gameplay-contract.ts";
 import { connectToDynamoDbLocal, createTable } from "./support/tables.ts";
 
 const BLACK = "black-connection";
@@ -49,7 +49,7 @@ beforeEach(async () => {
   }
   await connections.add(randomUUID(), OTHER_GAME);
 
-  const announcer = createStoneAnnouncer(connections, live.client);
+  const announcer = createMoveAnnouncer(connections, live.client);
   announce = (...Records) => announcer({ Records });
 });
 
@@ -57,7 +57,7 @@ afterEach(() => live.stop());
 
 type Image = NonNullable<DynamoDBRecord["dynamodb"]>["NewImage"];
 
-function image(...moves: Placement[]): Image {
+function image(...moves: Move[]): Image {
   const game: GameRecord = {
     gameId,
     blackPlayerId,
@@ -83,7 +83,7 @@ test("a Stone is announced to every connection to its Game", async () => {
   expect(live.received(BLACK)).toEqual([firstPlaced]);
   expect(live.received(WHITE)).toEqual([firstPlaced]);
   expect(live.received(WHITE_SECOND_TAB)).toEqual([firstPlaced]);
-  expect(stonePlacedProblems(live.received(BLACK)[0])).toBe("");
+  expect(eventProblems(firstPlaced)).toBe("");
 });
 
 test("only the new Stone is announced, in order", async () => {
@@ -121,4 +121,18 @@ test("a failed push still reaches the others, and is retried", async () => {
   await expect(announce(blackPlaced)).rejects.toThrow();
 
   expect(live.received(WHITE)).toEqual([firstPlaced]);
+});
+
+test.each([
+  ["PlayerPassed", "pass"],
+  ["PlayerResigned", "resignation"],
+] as const)("%s is announced to both Players", async (type, kind) => {
+  const move: Move = { type: kind, moveNumber: 1, color: "black" };
+  const event = { type, gameId, [kind]: move };
+
+  await announce({ dynamodb: { OldImage: image(), NewImage: image(move) } });
+
+  expect(live.received(BLACK)).toEqual([event]);
+  expect(live.received(WHITE)).toEqual([event]);
+  expect(eventProblems(event)).toBe("");
 });

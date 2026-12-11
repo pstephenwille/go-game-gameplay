@@ -3,15 +3,17 @@ import { loadEngine } from "@pstephenwille/go-game-engine";
 import type { EventBridgeEvent } from "aws-lambda";
 import { createApp } from "../../src/app.ts";
 import { createGameStartHandler } from "../../src/create-game.ts";
-import type { GameStarted, Placement, Point } from "../../src/game.ts";
+import type { GameStarted, Move, Point } from "../../src/game.ts";
 import { GameStore } from "../../src/game-store.ts";
 import { assertMatchesContract } from "./gameplay-contract.ts";
 import { connectToDynamoDbLocal, createTable } from "./tables.ts";
 
 interface ReplyBody {
   code?: string;
-  moves?: Placement[];
+  moves?: Move[];
 }
+
+export type MoveKind = "placements" | "passes" | "resignations";
 
 export interface Reply {
   status: number;
@@ -29,6 +31,14 @@ export interface GameplayApi {
     point: Point,
   ): Promise<Reply>;
   submitPlacement(
+    playerId: string,
+    gameId: string,
+    requestBody: string,
+  ): Promise<Reply>;
+  pass(playerId: string, gameId: string, moveNumber: number): Promise<Reply>;
+  resign(playerId: string, gameId: string, moveNumber: number): Promise<Reply>;
+  submitMove(
+    kind: MoveKind,
     playerId: string,
     gameId: string,
     requestBody: string,
@@ -74,15 +84,16 @@ export async function startGameplayApi(): Promise<GameplayApi> {
   const readGame = (gameId: string, claims: Record<string, string>) =>
     send("get", "/games/{gameId}", `/games/${gameId}`, claims);
 
-  const submitPlacement = (
+  const submitMove = (
+    kind: MoveKind,
     playerId: string,
     gameId: string,
     requestBody: string,
   ) =>
     send(
       "post",
-      "/games/{gameId}/placements",
-      `/games/${gameId}/placements`,
+      `/games/{gameId}/${kind}`,
+      `/games/${gameId}/${kind}`,
       { playerId },
       requestBody,
     );
@@ -93,7 +104,23 @@ export async function startGameplayApi(): Promise<GameplayApi> {
     readGame: (playerId, gameId) => readGame(gameId, { playerId }),
     readGameWithoutPlayerId: (gameId) => readGame(gameId, {}),
     placeStone: (playerId, gameId, moveNumber, point) =>
-      submitPlacement(playerId, gameId, JSON.stringify({ moveNumber, point })),
-    submitPlacement,
+      submitMove(
+        "placements",
+        playerId,
+        gameId,
+        JSON.stringify({ moveNumber, point }),
+      ),
+    submitPlacement: (playerId, gameId, requestBody) =>
+      submitMove("placements", playerId, gameId, requestBody),
+    pass: (playerId, gameId, moveNumber) =>
+      submitMove("passes", playerId, gameId, JSON.stringify({ moveNumber })),
+    resign: (playerId, gameId, moveNumber) =>
+      submitMove(
+        "resignations",
+        playerId,
+        gameId,
+        JSON.stringify({ moveNumber }),
+      ),
+    submitMove,
   };
 }

@@ -41,7 +41,6 @@ const contract: Contract = parse(
   readFileSync(join(contractDirectory, "openapi.yaml"), "utf8"),
 );
 const SCHEMA_BASE = "https://gameplay.example/";
-const STONE_PLACED = new URL("./stone-placed", SCHEMA_BASE).href;
 const validators = loadSchemas();
 
 function loadSchemas(): Ajv2020 {
@@ -81,14 +80,15 @@ function contractResponse(
   return contract.components.responses[name];
 }
 
-export function stonePlacedProblems(event: unknown): string {
+export function eventProblems(event: { type: string }): string {
   const { channels } = parse(
     readFileSync(join(contractDirectory, "asyncapi.yaml"), "utf8"),
   );
-  const { payload } = channels.game.messages.StonePlaced;
+  const { payload } = channels.game.messages[event.type];
+  const schemaId = new URL(`./${event.type}`, SCHEMA_BASE).href;
   const validate =
-    validators.getSchema(STONE_PLACED) ??
-    validators.compile({ ...payload, $id: STONE_PLACED });
+    validators.getSchema(schemaId) ??
+    validators.compile({ ...payload, $id: schemaId });
   return validate(event) ? "" : validators.errorsText(validate.errors);
 }
 

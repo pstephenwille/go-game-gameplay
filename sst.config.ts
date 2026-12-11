@@ -152,7 +152,7 @@ export default $config({
 
     const announceStones = new sst.aws.Function("AnnounceStones", {
       ...FUNCTION_DEFAULTS,
-      handler: "src/lambda/announce-stones.handler",
+      handler: "src/lambda/announce-moves.handler",
       environment: {
         CONNECTIONS_TABLE: connectionsTable.name,
         WEBSOCKET_ENDPOINT: liveUpdates.managementEndpoint,
