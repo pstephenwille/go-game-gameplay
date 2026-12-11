@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { newSubscription } from "../test/support/alert-subscriptions.ts";
 import { eventProblems } from "../test/support/gameplay-contract.ts";
 import { type SignedInAccount, TemporaryAccounts } from "./accounts.ts";
 import {
@@ -8,12 +9,21 @@ import {
   readGame,
   readGameIds,
   startGame,
+  turnOffAlerts,
+  turnOnAlerts,
 } from "./deployed-game.ts";
 import { type Deployment, findDeployment } from "./deployment.ts";
 import { connect } from "./live-connection.ts";
+import {
+  deleteAlertSubscription,
+  hasAlertSubscription,
+} from "./test-records.ts";
 
 const LISTING_PATIENCE = { timeout: 10_000, interval: 500 };
+const ALERT_PATIENCE = { timeout: 30_000, interval: 500 };
+const unknownBrowsers = [newSubscription(), newSubscription()];
 const CENTER = { column: 5, row: 5 };
+const CORNER = { column: 1, row: 1 };
 
 let deployment: Deployment;
 let accounts: TemporaryAccounts;
@@ -36,7 +46,12 @@ beforeAll(async () => {
   );
 });
 
-afterAll(() => accounts?.deleteAll());
+afterAll(async () => {
+  for (const { endpoint } of unknownBrowsers) {
+    await deleteAlertSubscription(endpoint);
+  }
+  await accounts?.deleteAll();
+});
 
 function forge(token: string): string {
   const [header, payload] = token.split(".");
@@ -87,6 +102,17 @@ test("only a Game's Players can connect to it, with a real token", async () => {
   }
 });
 
+test("a Player turns Alerts on and off in a browser", async () => {
+  const [browser] = unknownBrowsers;
+  const { identityToken } = stranger;
+
+  await turnOnAlerts(deployment, identityToken, browser);
+  expect(await hasAlertSubscription(browser.endpoint)).toBe(true);
+
+  await turnOffAlerts(deployment, identityToken, browser);
+  expect(await hasAlertSubscription(browser.endpoint)).toBe(false);
+});
+
 test("Black's Stone reaches both connected Players", async () => {
   const { gameId, blackToken, whiteToken } = game;
   const black = await connect(deployment, { gameId, token: blackToken });
@@ -110,4 +136,17 @@ test("Black's Stone reaches both connected Players", async () => {
   expect((await black.stone(1)).event).toEqual(event);
   black.close();
   white.close();
+});
+
+test("an Alert is sent, so a browser that its push service doesn't know is forgotten", async () => {
+  const [, browser] = unknownBrowsers;
+  const { gameId, blackToken, whiteToken } = game;
+  await turnOnAlerts(deployment, blackToken, browser);
+  expect(await hasAlertSubscription(browser.endpoint)).toBe(true);
+
+  await placeStone(deployment, gameId, whiteToken, 2, CORNER);
+
+  await expect
+    .poll(() => hasAlertSubscription(browser.endpoint), ALERT_PATIENCE)
+    .toBe(false);
 });

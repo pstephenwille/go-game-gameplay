@@ -1,4 +1,5 @@
 import { setTimeout as wait } from "node:timers/promises";
+import type { AlertSubscription } from "../src/alert-subscription-store.ts";
 import type { Placement, Point } from "../src/game.ts";
 import type { PlayedGame } from "../src/game-store.ts";
 import type { Deployment } from "./deployment.ts";
@@ -19,7 +20,7 @@ interface PlayersReply {
 }
 
 function request(
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PUT" | "DELETE",
   url: string,
   token?: string,
   body?: object,
@@ -62,6 +63,23 @@ export function placeStone(
 ): Promise<Response> {
   const url = `${apiUrl}/games/${gameId}/placements`;
   return request("POST", url, token, { moveNumber, point });
+}
+
+export function turnOnAlerts(
+  { apiUrl }: Deployment,
+  token: string,
+  subscription: AlertSubscription,
+): Promise<Response> {
+  return request("PUT", `${apiUrl}/alert-subscription`, token, subscription);
+}
+
+export function turnOffAlerts(
+  { apiUrl }: Deployment,
+  token: string,
+  { endpoint }: AlertSubscription,
+): Promise<Response> {
+  const query = new URLSearchParams({ endpoint });
+  return request("DELETE", `${apiUrl}/alert-subscription?${query}`, token);
 }
 
 async function waitUntilCreated(

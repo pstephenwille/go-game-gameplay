@@ -1,0 +1,179 @@
+import { marshall } from "@aws-sdk/util-dynamodb";
+import { loadEngine } from "@pstephenwille/go-game-engine";
+import type { DynamoDBRecord } from "aws-lambda";
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { generateVAPIDKeys } from "web-push";
+import {
+  type AlertSubscription,
+  AlertSubscriptionStore,
+} from "../src/alert-subscription-store.ts";
+import type { GameRecord, Move } from "../src/game.ts";
+import { createPush } from "../src/push.ts";
+import { createAlertSender } from "../src/send-alerts.ts";
+import { newGame } from "./support/gameplay-api.ts";
+import { schemaProblems } from "./support/gameplay-contract.ts";
+import {
+  type FakePushService,
+  startFakePushService,
+} from "./support/push-service.ts";
+import {
+  connectToDynamoDbLocal,
+  createAlertSubscriptionsTable,
+} from "./support/tables.ts";
+
+const { gameId, blackPlayerId, whitePlayerId, boardSize } = newGame();
+const yourTurn = { type: "Alert", gameId, reason: "your-turn" };
+const gameEnded = { type: "Alert", gameId, reason: "game-ended" };
+
+const blackStone: Move = {
+  type: "placement",
+  moveNumber: 1,
+  color: "black",
+  point: { column: 5, row: 5 },
+};
+const blackPass: Move = { type: "pass", moveNumber: 1, color: "black" };
+const whitePass: Move = { type: "pass", moveNumber: 2, color: "white" };
+const blackResigns: Move = {
+  type: "resignation",
+  moveNumber: 1,
+  color: "black",
+};
+
+let pushService: FakePushService;
+let subscriptions: AlertSubscriptionStore;
+let black: AlertSubscription;
+let white: AlertSubscription;
+let whitePhone: AlertSubscription;
+let send: (...records: DynamoDBRecord[]) => Promise<void>;
+
+beforeEach(async () => {
+  pushService = await startFakePushService();
+  const database = connectToDynamoDbLocal();
+  subscriptions = new AlertSubscriptionStore(
+    database,
+    await createAlertSubscriptionsTable(database),
+  );
+  black = pushService.newBrowser();
+  white = pushService.newBrowser();
+  whitePhone = pushService.newBrowser();
+  await subscriptions.save(blackPlayerId, black);
+  await subscriptions.save(whitePlayerId, white);
+  await subscriptions.save(whitePlayerId, whitePhone);
+
+  const push = createPush({
+    subject: "https://go.example",
+    ...generateVAPIDKeys(),
+  });
+  const sender = createAlertSender(subscriptions, await loadEngine(), push);
+  send = (...Records) => sender({ Records });
+});
+
+afterEach(() => pushService.stop());
+
+function image(...moves: Move[]) {
+  const game: GameRecord = {
+    gameId,
+    blackPlayerId,
+    whitePlayerId,
+    boardSize,
+    moves,
+  };
+  return marshall(game) as NonNullable<DynamoDBRecord["dynamodb"]>["NewImage"];
+}
+
+function recorded(...moves: Move[]): DynamoDBRecord {
+  return {
+    dynamodb: {
+      OldImage: image(...moves.slice(0, -1)),
+      NewImage: image(...moves),
+    },
+  };
+}
+
+test("a Stone alerts all of the other Player's browsers", async () => {
+  await send(recorded(blackStone));
+
+  expect(pushService.received(white)).toEqual([yourTurn]);
+  expect(pushService.received(whitePhone)).toEqual([yourTurn]);
+  expect(pushService.received(black)).toEqual([]);
+  expect(schemaProblems("alert", yourTurn)).toBe("");
+});
+
+test("a Pass that leaves the Game going alerts the other Player", async () => {
+  await send(recorded(blackPass));
+
+  expect(pushService.received(white)).toEqual([yourTurn]);
+  expect(pushService.received(black)).toEqual([]);
+});
+
+test("a new Game alerts Black", async () => {
+  await send({ dynamodb: { NewImage: image() } });
+
+  expect(pushService.received(black)).toEqual([yourTurn]);
+  expect(pushService.received(white)).toEqual([]);
+});
+
+test("a Resignation tells the other Player that the Game has ended", async () => {
+  await send(recorded(blackResigns));
+
+  expect(pushService.received(white)).toEqual([gameEnded]);
+  expect(pushService.received(black)).toEqual([]);
+  expect(schemaProblems("alert", gameEnded)).toBe("");
+});
+
+test("White's last Pass tells Black that the Game has ended", async () => {
+  await send(recorded(blackPass, whitePass));
+
+  expect(pushService.received(black)).toEqual([gameEnded]);
+  expect(pushService.received(white)).toEqual([]);
+});
+
+test.each([
+  ["deleted", { OldImage: image(blackStone) }],
+  [
+    "changed without a Move",
+    { OldImage: image(blackStone), NewImage: image(blackStone) },
+  ],
+])("a Game that is %s alerts no one", async (_change, dynamodb) => {
+  await send({ dynamodb });
+
+  expect(pushService.received(black)).toEqual([]);
+  expect(pushService.received(white)).toEqual([]);
+});
+
+test("a later Alert about a Game replaces one that is still waiting", async () => {
+  await send(recorded(blackStone));
+
+  expect(pushService.lastHeaders().topic).toBe(gameId.replaceAll("-", ""));
+});
+
+test.each([404, 410])(
+  "a browser that answers %i is forgotten",
+  async (status) => {
+    pushService.answer(white, status);
+
+    await send(recorded(blackStone));
+
+    expect(pushService.received(whitePhone)).toEqual([yourTurn]);
+    expect(await subscriptions.listFor(whitePlayerId)).toEqual([whitePhone]);
+  },
+);
+
+test("a failed Alert still reaches the others, and is retried", async () => {
+  pushService.answer(white, 503);
+
+  await expect(send(recorded(blackStone))).rejects.toThrow(/503/);
+
+  expect(pushService.received(whitePhone)).toEqual([yourTurn]);
+  expect(await subscriptions.listFor(whitePlayerId)).toHaveLength(2);
+});
+
+test("a failed Alert does not hold up another Game change", async () => {
+  pushService.answer(white, 503);
+
+  await expect(
+    send(recorded(blackStone), { dynamodb: { NewImage: image() } }),
+  ).rejects.toThrow();
+
+  expect(pushService.received(black)).toEqual([yourTurn]);
+});

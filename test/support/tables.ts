@@ -35,16 +35,37 @@ export async function createTable(
   return tableName;
 }
 
-const PLAYER_INDEXES = [
+interface TableIndex {
+  indexName: string;
+  keyName: string;
+}
+
+const PLAYER_INDEXES: TableIndex[] = [
   { indexName: "BlackPlayer", keyName: "blackPlayerId" },
   { indexName: "WhitePlayer", keyName: "whitePlayerId" },
 ];
 
-export async function createGamesTable(
+export function createGamesTable(
   database: DynamoDBDocumentClient,
 ): Promise<string> {
+  return createIndexedTable(database, "gameId", PLAYER_INDEXES);
+}
+
+export function createAlertSubscriptionsTable(
+  database: DynamoDBDocumentClient,
+): Promise<string> {
+  return createIndexedTable(database, "endpoint", [
+    { indexName: "Player", keyName: "playerId" },
+  ]);
+}
+
+async function createIndexedTable(
+  database: DynamoDBDocumentClient,
+  primaryKeyName: string,
+  indexes: TableIndex[],
+): Promise<string> {
   const tableName = `test-${randomUUID()}`;
-  const keyNames = ["gameId", ...PLAYER_INDEXES.map(({ keyName }) => keyName)];
+  const keyNames = [primaryKeyName, ...indexes.map(({ keyName }) => keyName)];
   await database.send(
     new CreateTableCommand({
       TableName: tableName,
@@ -52,8 +73,8 @@ export async function createGamesTable(
         AttributeName: keyName,
         AttributeType: "S",
       })),
-      KeySchema: [{ AttributeName: "gameId", KeyType: "HASH" }],
-      GlobalSecondaryIndexes: PLAYER_INDEXES.map(({ indexName, keyName }) => ({
+      KeySchema: [{ AttributeName: primaryKeyName, KeyType: "HASH" }],
+      GlobalSecondaryIndexes: indexes.map(({ indexName, keyName }) => ({
         IndexName: indexName,
         KeySchema: [{ AttributeName: keyName, KeyType: "HASH" }],
         Projection: { ProjectionType: "ALL" },

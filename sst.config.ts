@@ -6,12 +6,16 @@ const SHARED_STAGE = "dev";
  * Leaves out OPTIONS, because a browser's preflight check carries no token and
  * API Gateway answers it only when no route matches.
  */
-const AUTHENTICATED_METHODS = ["GET", "POST"];
+const AUTHENTICATED_METHODS = ["GET", "POST", "PUT", "DELETE"];
 const FUNCTION_DEFAULTS = {
   architecture: "arm64",
   runtime: "nodejs24.x",
 } as const;
 const LONGEST_PUSH_RETRY_SECONDS = 60;
+const LONGEST_ALERT_RETRY_SECONDS = 60 * 60;
+const MOST_ALERT_RETRIES = 2;
+/** Push services are told who sends to them. */
+const SITE_URL = "https://d29ndho0eukeqh.cloudfront.net";
 const FAILED_EVENT_RETENTION_SECONDS = 14 * 24 * 60 * 60;
 
 export default $config({
@@ -32,6 +36,11 @@ export default $config({
       return aws.ssm.getParameterOutput({
         name: `/go-game/${$app.stage}/players/${name}`,
       }).insecureValue;
+    }
+    function alertKey(half: "public" | "private") {
+      return aws.ssm.getParameterOutput({
+        name: `/go-game/${$app.stage}/gameplay/alert-${half}-key`,
+      }).value;
     }
     const userPoolId = playersParameter("user-pool-id");
     const webClientId = playersParameter("web-client-id");
@@ -54,6 +63,12 @@ export default $config({
       fields: { gameId: "string", connectionId: "string" },
       primaryIndex: { hashKey: "gameId", rangeKey: "connectionId" },
       ttl: "expiresAt",
+    });
+
+    const alertSubscriptionsTable = new sst.aws.Dynamo("AlertSubscriptions", {
+      fields: { endpoint: "string", playerId: "string" },
+      primaryIndex: { hashKey: "endpoint" },
+      globalIndexes: { Player: { hashKey: "playerId" } },
     });
 
     const failedGameStarts = new sst.aws.Queue("FailedGameStarts", {
@@ -113,7 +128,10 @@ export default $config({
       ...FUNCTION_DEFAULTS,
       handler: "src/lambda/api.handler",
       nodejs: { install: ["@pstephenwille/go-game-engine"] },
-      environment: { GAMES_TABLE: gamesTable.name },
+      environment: {
+        GAMES_TABLE: gamesTable.name,
+        ALERT_SUBSCRIPTIONS_TABLE: alertSubscriptionsTable.name,
+      },
       permissions: [
         {
           actions: ["dynamodb:GetItem", "dynamodb:UpdateItem"],
@@ -122,6 +140,10 @@ export default $config({
         {
           actions: ["dynamodb:Query"],
           resources: [$interpolate`${gamesTable.arn}/index/*`],
+        },
+        {
+          actions: ["dynamodb:PutItem", "dynamodb:DeleteItem"],
+          resources: [alertSubscriptionsTable.arn],
         },
       ],
     });
@@ -162,6 +184,15 @@ export default $config({
       auth: { lambda: signedInConnection.id },
     });
 
+    const readGamesStream = {
+      actions: [
+        "dynamodb:DescribeStream",
+        "dynamodb:GetRecords",
+        "dynamodb:GetShardIterator",
+        "dynamodb:ListStreams",
+      ],
+      resources: [gamesTable.nodes.table.streamArn],
+    };
     const announceStones = new sst.aws.Function("AnnounceStones", {
       ...FUNCTION_DEFAULTS,
       handler: "src/lambda/announce-moves.handler",
@@ -177,15 +208,7 @@ export default $config({
             $interpolate`${liveUpdates.nodes.api.executionArn}/*/*/@connections/*`,
           ],
         },
-        {
-          actions: [
-            "dynamodb:DescribeStream",
-            "dynamodb:GetRecords",
-            "dynamodb:GetShardIterator",
-            "dynamodb:ListStreams",
-          ],
-          resources: [gamesTable.nodes.table.streamArn],
-        },
+        readGamesStream,
       ],
     });
     new aws.lambda.EventSourceMapping("RecordedMoves", {
@@ -193,6 +216,37 @@ export default $config({
       functionName: announceStones.name,
       startingPosition: "TRIM_HORIZON",
       maximumRecordAgeInSeconds: LONGEST_PUSH_RETRY_SECONDS,
+    });
+
+    const sendAlerts = new sst.aws.Function("SendAlerts", {
+      ...FUNCTION_DEFAULTS,
+      handler: "src/lambda/send-alerts.handler",
+      timeout: "1 minute",
+      nodejs: { install: ["@pstephenwille/go-game-engine"] },
+      environment: {
+        ALERT_SUBSCRIPTIONS_TABLE: alertSubscriptionsTable.name,
+        SITE_URL,
+        ALERT_PUBLIC_KEY: alertKey("public"),
+        ALERT_PRIVATE_KEY: alertKey("private"),
+      },
+      permissions: [
+        {
+          actions: ["dynamodb:Query"],
+          resources: [$interpolate`${alertSubscriptionsTable.arn}/index/*`],
+        },
+        {
+          actions: ["dynamodb:DeleteItem"],
+          resources: [alertSubscriptionsTable.arn],
+        },
+        readGamesStream,
+      ],
+    });
+    new aws.lambda.EventSourceMapping("AlertedMoves", {
+      eventSourceArn: gamesTable.nodes.table.streamArn,
+      functionName: sendAlerts.name,
+      startingPosition: "LATEST",
+      maximumRecordAgeInSeconds: LONGEST_ALERT_RETRY_SECONDS,
+      maximumRetryAttempts: MOST_ALERT_RETRIES,
     });
 
     const published = {

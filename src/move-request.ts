@@ -7,6 +7,7 @@ import pointSchema from "@pstephenwille/go-game-domain/contracts/gameplay/schema
 import { Ajv2020 } from "ajv/dist/2020.js";
 import type { Point } from "./game.ts";
 import { GameplayProblem } from "./gameplay-problem.ts";
+import { parseJson } from "./parse-json.ts";
 
 export interface PlacementRequest {
   moveNumber: number;
@@ -45,12 +46,4 @@ export function parseNextMoveRequest(body: string): NextMoveRequest {
     throw new GameplayProblem("malformed-request");
   }
   return request;
-}
-
-function parseJson(body: string): unknown {
-  try {
-    return JSON.parse(body);
-  } catch {
-    throw new GameplayProblem("malformed-request");
-  }
 }
