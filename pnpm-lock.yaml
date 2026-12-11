@@ -179,8 +179,8 @@ importers:
         specifier: 3.996.10
         version: 3.996.10(@aws-sdk/client-dynamodb@3.1187.0)
       '@pstephenwille/go-game-engine':
-        specifier: 0.2.0
-        version: 0.2.0
+        specifier: 0.3.0
+        version: 0.3.0
       ajv:
         specifier: 8.20.0
         version: 8.20.0
@@ -201,8 +201,8 @@ importers:
         specifier: 2.6.10
         version: 2.6.10
       '@pstephenwille/go-game-domain':
-        specifier: 0.4.0
-        version: 0.4.0
+        specifier: 0.5.0
+        version: 0.5.0
       '@types/aws-lambda':
         specifier: 8.10.164
         version: 8.10.164
@@ -478,11 +478,11 @@ packages:
   '@protobufjs/utf8@1.1.2':
     resolution: {integrity: sha512-b1UQwcEZ4yCnMCD8DAL1VlbvBJE9/IX4FTIp7BG1xYpf29SLazLSrqUkj4w7Y5y7cCVP6E5tcqqcI0xemPkHug==}
 
-  '@pstephenwille/go-game-domain@0.4.0':
-    resolution: {integrity: sha512-oisQ2phkQ/nR8/qTQRCl/m5GIIbQtsyX+3nOCvK3o6Ge1C6lhMqKsED+e5M4ZxcBfQvf9XVLqxA4StYb/RpqHA==, tarball: https://npm.pkg.github.com/download/@pstephenwille/go-game-domain/0.4.0/97cbbf9bfd437751abfd13c619ec4d10f24c8204}
+  '@pstephenwille/go-game-domain@0.5.0':
+    resolution: {integrity: sha512-JkOAi8HCjtrCj/12OrWl2IE5cd0nx7W7V9+pPv9GBzUteLesaHdie2+bT4q5a6HYKoE4/18U7M7AC0LeTf908Q==, tarball: https://npm.pkg.github.com/download/@pstephenwille/go-game-domain/0.5.0/7d156a674092ac33bf481e33358cae63d4acd4d7}
 
-  '@pstephenwille/go-game-engine@0.2.0':
-    resolution: {integrity: sha512-2hWBkfhRqnFkRwYCknlQGkCnE8laILdNJn+MCeupDsNjdSWMkyyIQdmBtILMb/kzzAI+6tNGuC/vQVNp+tB8WQ==, tarball: https://npm.pkg.github.com/download/@pstephenwille/go-game-engine/0.2.0/d06c790b753a2e4b3688cfa788582e9bd00261aa}
+  '@pstephenwille/go-game-engine@0.3.0':
+    resolution: {integrity: sha512-y98sOI3MQa/gpDIcrl2UjJdZrNTKIVAPKoqbevCydyLejt7IyrHZC1dulLuAaKRVFicf760FqEpqa7zdKFMbcA==, tarball: https://npm.pkg.github.com/download/@pstephenwille/go-game-engine/0.3.0/5b6596e22b095c65f289c548fcff3e229ff247a7}
 
   '@rolldown/binding-android-arm-eabi@1.4.0':
     resolution: {integrity: sha512-XvouOmCwiV6erLhn4u3gtzT3RE/tXmtG+0HS4r7t1sbUmSLzK4ZUsi8/dexfb/jGEgmjdh+9vWjsOz6pjpHw0Q==}
@@ -1984,9 +1984,9 @@ snapshots:
 
   '@protobufjs/utf8@1.1.2': {}
 
-  '@pstephenwille/go-game-domain@0.4.0': {}
+  '@pstephenwille/go-game-domain@0.5.0': {}
 
-  '@pstephenwille/go-game-engine@0.2.0': {}
+  '@pstephenwille/go-game-engine@0.3.0': {}
 
   '@rolldown/binding-android-arm-eabi@1.4.0':
     optional: true

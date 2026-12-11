@@ -20,6 +20,10 @@ const PROBLEMS = {
     status: 422,
     title: "That Placement would leave your Stones with no Liberties",
   },
+  "situational-superko": {
+    status: 422,
+    title: "That Placement would repeat an earlier Board",
+  },
 } as const;
 
 export type ProblemCode = keyof typeof PROBLEMS;

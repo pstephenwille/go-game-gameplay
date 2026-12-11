@@ -107,3 +107,12 @@ A Placement on a Point whose Stone has been captured SHALL be recorded when it i
 
 - **WHEN** a Stone has been captured and a Player places one on its Point, with a Liberty
 - **THEN** it is recorded
+
+### Requirement: Reject a Placement that breaks Situational Superko
+
+A Placement the rules engine reports as breaking Situational Superko SHALL be rejected as `situational-superko`, and not recorded.
+
+#### Scenario: Retaking at once
+
+- **WHEN** a Player's Placement would undo the capture of one Stone and restore the Board
+- **THEN** it is rejected with status 422 and the code `situational-superko`, and it is still their turn
