@@ -90,7 +90,12 @@ test("a Player cannot turn off Notifications in another Player's browser", async
 
 test.each([
   ["Vivaldi's push service", "https://jmt17.google.com/fcm/send"],
-  ["a push service Gameplay has never seen", "https://push.example.com"],
+  [
+    "Firefox's push service",
+    "https://updates.push.services.mozilla.com/wpush/v2",
+  ],
+  ["Safari's push service", "https://web.push.apple.com"],
+  ["Edge's push service", "https://wns2-par02p.notify.windows.com/w"],
 ])(
   "a browser using %s can turn Notifications on",
   async (_browser, pushService) => {
@@ -114,6 +119,18 @@ test.each([
     newSubscription("http://fcm.googleapis.com"),
   ],
   ["no keys", { endpoint: newSubscription().endpoint }],
+  [
+    "an address that is no push service",
+    newSubscription("https://example.com"),
+  ],
+  [
+    "an address that only looks like a push service",
+    newSubscription("https://fcm.googleapis.com.example.com"),
+  ],
+  [
+    "an address that hides another host",
+    newSubscription("https://fcm.googleapis.com@example.com"),
+  ],
 ])("a browser with %s is refused", async (_fault, subscription) => {
   const reply = await api.turnOnNotifications(
     playerId,
