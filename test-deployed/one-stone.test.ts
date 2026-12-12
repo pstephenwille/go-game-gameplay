@@ -4,6 +4,7 @@ import { eventProblems } from "../test/support/gameplay-contract.ts";
 import { newSubscription } from "../test/support/notification-subscriptions.ts";
 import { type SignedInAccount, TemporaryAccounts } from "./accounts.ts";
 import {
+  BOARD_SIZE,
   type DeployedGame,
   placeStone,
   readGame,
@@ -51,6 +52,12 @@ afterAll(async () => {
     await deleteNotificationSubscription(endpoint);
   }
   await accounts?.deleteAll();
+});
+
+test("the Game is on its Challenge's Board Size", async () => {
+  const response = await readGame(deployment, game.gameId, game.blackToken);
+
+  expect(await response.json()).toMatchObject({ boardSize: BOARD_SIZE });
 });
 
 function forge(token: string): string {

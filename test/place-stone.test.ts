@@ -151,6 +151,26 @@ test("a Stone cannot be placed off the Board", async () => {
   expect(await recordedMoves()).toEqual([]);
 });
 
+test("a 19×19 Game takes a Stone on its far corner", async () => {
+  const largerGame: GameStarted = { ...newGame(), boardSize: 19 };
+  await api.announceGame(largerGame);
+  const farCorner = { column: 19, row: 19 };
+
+  const reply = await api.placeStone(
+    largerGame.blackPlayerId,
+    largerGame.gameId,
+    1,
+    farCorner,
+  );
+
+  expect(reply.status).toBe(201);
+  const { body } = await api.readGame(
+    largerGame.blackPlayerId,
+    largerGame.gameId,
+  );
+  expect(body).toMatchObject({ boardSize: 19, moves: [{ point: farCorner }] });
+});
+
 test("Self-Capture is rejected, and it is still that Player's turn", async () => {
   await black(1, { column: 2, row: 1 });
   await white(2, FAR_CORNER);
