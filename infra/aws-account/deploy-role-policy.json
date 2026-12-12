@@ -84,7 +84,6 @@
       "Sid": "AppExecutionRoles",
       "Effect": "Allow",
       "Action": [
-        "iam:CreateRole",
         "iam:DeleteRole",
         "iam:GetRole",
         "iam:UpdateRole",
@@ -92,10 +91,8 @@
         "iam:TagRole",
         "iam:UntagRole",
         "iam:PassRole",
-        "iam:PutRolePolicy",
         "iam:GetRolePolicy",
         "iam:DeleteRolePolicy",
-        "iam:AttachRolePolicy",
         "iam:DetachRolePolicy",
         "iam:ListRolePolicies",
         "iam:ListAttachedRolePolicies",
@@ -105,6 +102,25 @@
         "arn:aws:iam::ACCOUNT_ID:role/go-game-gameplay-*",
         "arn:aws:iam::ACCOUNT_ID:role/APIGatewayPushToCloudWatchLogsRole*"
       ]
+    },
+    {
+      "Sid": "BoundedAppExecutionRoles",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole",
+        "iam:PutRolePolicy",
+        "iam:AttachRolePolicy",
+        "iam:PutRolePermissionsBoundary"
+      ],
+      "Resource": [
+        "arn:aws:iam::ACCOUNT_ID:role/go-game-gameplay-*",
+        "arn:aws:iam::ACCOUNT_ID:role/APIGatewayPushToCloudWatchLogsRole*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "iam:PermissionsBoundary": "arn:aws:iam::ACCOUNT_ID:policy/go-game-gameplay-boundary"
+        }
+      }
     },
     {
       "Sid": "ReadAwsManagedPolicies",

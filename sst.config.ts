@@ -16,6 +16,8 @@ const LONGEST_NOTIFICATION_RETRY_SECONDS = 60 * 60;
 const MOST_NOTIFICATION_RETRIES = 2;
 /** Push services are told who sends to them. */
 const SITE_URL = "https://d29ndho0eukeqh.cloudfront.net";
+/** Created by infra/aws-account/create-deploy-role.sh; the deploy role may create only roles bound by it. */
+const PERMISSIONS_BOUNDARY = "go-game-gameplay-boundary";
 const FAILED_EVENT_RETENTION_SECONDS = 14 * 24 * 60 * 60;
 
 export default $config({
@@ -32,6 +34,10 @@ export default $config({
   },
 
   async run() {
+    const { accountId } = await aws.getCallerIdentity();
+    $transform(aws.iam.Role, (role) => {
+      role.permissionsBoundary = `arn:aws:iam::${accountId}:policy/${PERMISSIONS_BOUNDARY}`;
+    });
     function playersParameter(name: string) {
       return aws.ssm.getParameterOutput({
         name: `/go-game/${$app.stage}/players/${name}`,
