@@ -67,6 +67,11 @@ A Placement the rules engine finds illegal SHALL be rejected with the engine's c
 - **WHEN** Black places a Stone at column 10 of a 9×9 Board
 - **THEN** it is rejected as `point-off-board`
 
+#### Scenario: Larger Board
+
+- **WHEN** Black places a Stone at column 19, row 19 of a 19×19 Board
+- **THEN** it is recorded
+
 ### Requirement: Reject a malformed request
 
 A request that does not match the contract SHALL be rejected as `malformed-request`.

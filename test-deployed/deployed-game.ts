@@ -30,8 +30,15 @@ function request(
   return fetch(url, { method, headers, body: body && JSON.stringify(body) });
 }
 
-async function challenge(url: string, token: string): Promise<PlayersReply> {
-  const response = await request("POST", url, token);
+/** Larger than 9×9, so every deployed run proves a larger Board reaches Gameplay. */
+export const BOARD_SIZE = 19;
+
+async function challenge(
+  url: string,
+  token: string,
+  body?: object,
+): Promise<PlayersReply> {
+  const response = await request("POST", url, token, body);
   if (!response.ok) throw new Error(`Players answered ${response.status}`);
   return (await response.json()) as PlayersReply;
 }
@@ -109,7 +116,9 @@ export async function startGame(
   friendToken: string,
 ): Promise<DeployedGame> {
   const challengesUrl = `${deployment.playersApiUrl}/challenges`;
-  const { challengeId } = await challenge(challengesUrl, creatorToken);
+  const { challengeId } = await challenge(challengesUrl, creatorToken, {
+    boardSize: BOARD_SIZE,
+  });
   const { gameId, color } = await challenge(
     `${challengesUrl}/${challengeId}/acceptance`,
     friendToken,
