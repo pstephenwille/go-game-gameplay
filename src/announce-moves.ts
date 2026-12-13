@@ -20,6 +20,24 @@ function describeMove(gameId: string, move: Move): string {
         gameId,
         resignation: move,
       });
+    case "dead-stone-proposal":
+      return JSON.stringify({
+        type: "DeadStonesProposed",
+        gameId,
+        proposal: move,
+      });
+    case "acceptance":
+      return JSON.stringify({
+        type: "ProposalAccepted",
+        gameId,
+        acceptance: move,
+      });
+    case "dispute":
+      return JSON.stringify({
+        type: "ProposalDisputed",
+        gameId,
+        dispute: move,
+      });
   }
 }
 

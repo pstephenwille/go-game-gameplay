@@ -24,7 +24,32 @@ export interface Resignation {
   color: Color;
 }
 
-export type Move = Placement | Pass | Resignation;
+export interface DeadStoneProposal {
+  type: "dead-stone-proposal";
+  moveNumber: number;
+  color: Color;
+  candidates: Point[];
+}
+
+export interface Acceptance {
+  type: "acceptance";
+  moveNumber: number;
+  color: Color;
+}
+
+export interface Dispute {
+  type: "dispute";
+  moveNumber: number;
+  color: Color;
+}
+
+export type Move =
+  | Placement
+  | Pass
+  | Resignation
+  | DeadStoneProposal
+  | Acceptance
+  | Dispute;
 
 export interface GameRecord {
   gameId: string;

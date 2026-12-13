@@ -33,6 +33,17 @@ const blackStone: Move = {
 };
 const blackPass: Move = { type: "pass", moveNumber: 1, color: "black" };
 const whitePass: Move = { type: "pass", moveNumber: 2, color: "white" };
+const blackProposes: Move = {
+  type: "dead-stone-proposal",
+  moveNumber: 3,
+  color: "black",
+  candidates: [],
+};
+const whiteAccepts: Move = {
+  type: "acceptance",
+  moveNumber: 4,
+  color: "white",
+};
 const blackResigns: Move = {
   type: "resignation",
   moveNumber: 1,
@@ -125,8 +136,22 @@ test("a Resignation tells the other Player that the Game has ended", async () =>
   expect(schemaProblems("notification", gameEnded)).toBe("");
 });
 
-test("White's last Pass tells Black that the Game has ended", async () => {
+test("White's Pass after Black's tells Black it is their turn to propose", async () => {
   await send(recorded(blackPass, whitePass));
+
+  expect(pushService.received(black)).toEqual([yourTurn]);
+  expect(pushService.received(white)).toEqual([]);
+});
+
+test("a Dead Stone Proposal tells White it is their turn to answer", async () => {
+  await send(recorded(blackPass, whitePass, blackProposes));
+
+  expect(pushService.received(white)).toEqual([yourTurn]);
+  expect(pushService.received(black)).toEqual([]);
+});
+
+test("an Acceptance tells Black that the Game has ended", async () => {
+  await send(recorded(blackPass, whitePass, blackProposes, whiteAccepts));
 
   expect(pushService.received(black)).toEqual([gameEnded]);
   expect(pushService.received(white)).toEqual([]);

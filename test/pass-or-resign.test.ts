@@ -25,6 +25,16 @@ const blackPasses = (moveNumber: number) =>
 const whitePasses = (moveNumber: number) =>
   api.pass(game.whitePlayerId, game.gameId, moveNumber);
 
+/** Two Passes end the Game only after a Dispute: AGA Rule 10. */
+async function endByPasses(): Promise<void> {
+  await blackPasses(1);
+  await whitePasses(2);
+  await api.proposeDeadStones(game.blackPlayerId, game.gameId, 3, []);
+  await api.dispute(game.whitePlayerId, game.gameId, 4);
+  await blackPasses(5);
+  await whitePasses(6);
+}
+
 async function recordedMoves() {
   return (await api.readGame(game.blackPlayerId, game.gameId)).body.moves;
 }
@@ -100,10 +110,9 @@ describe.each(["passes", "resignations"] as const)("one of the %s", (kind) => {
   });
 
   test("is rejected after the final Pass", async () => {
-    await blackPasses(1);
-    await whitePasses(2);
+    await endByPasses();
 
-    const reply = await submit(game.blackPlayerId, '{ "moveNumber": 3 }');
+    const reply = await submit(game.blackPlayerId, '{ "moveNumber": 7 }');
 
     expect(reply.status).toBe(409);
     expect(reply.body.code).toBe("game-ended");
@@ -111,10 +120,9 @@ describe.each(["passes", "resignations"] as const)("one of the %s", (kind) => {
 });
 
 test("a Placement is rejected after Game End", async () => {
-  await blackPasses(1);
-  await whitePasses(2);
+  await endByPasses();
 
-  const reply = await black(3);
+  const reply = await black(7);
 
   expect(reply.status).toBe(409);
   expect(reply.body.code).toBe("game-ended");
