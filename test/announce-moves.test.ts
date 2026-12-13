@@ -136,3 +136,46 @@ test.each([
   expect(live.received(WHITE)).toEqual([event]);
   expect(eventProblems(event)).toBe("");
 });
+
+const BOTH_PASSED: Move[] = [
+  { type: "pass", moveNumber: 1, color: "black" },
+  { type: "pass", moveNumber: 2, color: "white" },
+];
+const PROPOSAL: Move = {
+  type: "dead-stone-proposal",
+  moveNumber: 3,
+  color: "black",
+  candidates: [{ column: 9, row: 9 }],
+};
+
+test.each([
+  ["DeadStonesProposed", "proposal", BOTH_PASSED, PROPOSAL],
+  [
+    "ProposalAccepted",
+    "acceptance",
+    [...BOTH_PASSED, PROPOSAL],
+    { type: "acceptance", moveNumber: 4, color: "white" },
+  ],
+  [
+    "ProposalDisputed",
+    "dispute",
+    [...BOTH_PASSED, PROPOSAL],
+    { type: "dispute", moveNumber: 4, color: "white" },
+  ],
+] as const)(
+  "%s is announced to both Players",
+  async (type, property, earlier, move) => {
+    const event = { type, gameId, [property]: move };
+
+    await announce({
+      dynamodb: {
+        OldImage: image(...earlier),
+        NewImage: image(...earlier, move as Move),
+      },
+    });
+
+    expect(live.received(BLACK)).toEqual([event]);
+    expect(live.received(WHITE)).toEqual([event]);
+    expect(eventProblems(event)).toBe("");
+  },
+);

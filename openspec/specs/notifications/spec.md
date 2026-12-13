@@ -68,6 +68,11 @@ Gameplay SHALL send a Notification when a Move ends the Game, to the Player who 
 - **WHEN** White's Pass ends the Game
 - **THEN** Black gets a Notification that the Game has ended
 
+#### Scenario: Acceptance
+
+- **WHEN** White accepts the Dead Stone Proposal
+- **THEN** Black gets a Notification that the Game has ended
+
 ### Requirement: Tolerate browsers that cannot be reached
 
 A browser that cannot be reached SHALL NOT keep others from getting the Notification.
@@ -76,3 +81,17 @@ A browser that cannot be reached SHALL NOT keep others from getting the Notifica
 
 - **WHEN** a push service says that an address no longer exists
 - **THEN** Gameplay forgets it, and the Player's other browsers get the Notification
+
+### Requirement: Notify a Player that a Dead Stone Proposal or its answer is due
+
+Gameplay SHALL send a your-turn Notification when a Dead Stone Proposal or its answer becomes due.
+
+#### Scenario: Both Players have passed
+
+- **WHEN** White passes after Black's Pass
+- **THEN** Black gets a Notification that it is their turn
+
+#### Scenario: Proposal made
+
+- **WHEN** Black makes a Dead Stone Proposal
+- **THEN** White gets a Notification that it is their turn

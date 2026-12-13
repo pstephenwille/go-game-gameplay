@@ -25,6 +25,27 @@ const PROBLEMS = {
     status: 422,
     title: "That Placement would repeat an earlier Board",
   },
+  "dead-stone-proposal-due": {
+    status: 422,
+    title: "Both Players have passed, so propose the Dead Stones",
+  },
+  "answer-due": {
+    status: 422,
+    title: "Accept or dispute the Dead Stone Proposal",
+  },
+  "no-dead-stone-proposal-due": {
+    status: 422,
+    title: "A Dead Stone Proposal is due only after both Players pass",
+  },
+  "no-dead-stone-proposal": {
+    status: 422,
+    title: "There is no Dead Stone Proposal to answer",
+  },
+  "point-empty": { status: 422, title: "That Point has no Stone" },
+  "own-stone": {
+    status: 422,
+    title: "Propose only the other Player's Stones as dead",
+  },
 } as const;
 
 export type ProblemCode = keyof typeof PROBLEMS;

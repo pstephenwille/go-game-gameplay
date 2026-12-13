@@ -59,7 +59,7 @@ Once the rules engine reports that the Game has ended, a Pass or a Resignation S
 
 #### Scenario: After the final Pass
 
-- **WHEN** Black passes, White passes and Black then passes again
+- **WHEN** after a Dispute, Black passes, White passes and Black then passes again
 - **THEN** it is rejected as `game-ended`
 
 #### Scenario: Black passes last

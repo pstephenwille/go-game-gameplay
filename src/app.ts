@@ -1,21 +1,26 @@
 import type { Engine } from "@pstephenwille/go-game-engine";
 import type { APIGatewayProxyEventV2WithJWTAuthorizer } from "aws-lambda";
 import { Hono } from "hono";
-import { findSeat } from "./find-seat.ts";
+import { findSeat, type Seat } from "./find-seat.ts";
 import type { GameStore } from "./game-store.ts";
 import { GameplayProblem } from "./gameplay-problem.ts";
-import { parseNextMoveRequest, parsePlacementRequest } from "./move-request.ts";
+import { makeMove } from "./make-move.ts";
+import {
+  parseDeadStoneProposalRequest,
+  parseNextMoveRequest,
+  parsePlacementRequest,
+} from "./move-request.ts";
 import {
   parseEndpoint,
   parseNotificationSubscription,
 } from "./notification-request.ts";
 import type { NotificationSubscriptionStore } from "./notification-subscription-store.ts";
-import { passOrResign } from "./pass-or-resign.ts";
-import { placeStone } from "./place-stone.ts";
 
 const MOVES_WITHOUT_STONES = [
   ["passes", "pass"],
   ["resignations", "resignation"],
+  ["acceptances", "acceptance"],
+  ["disputes", "dispute"],
 ] as const;
 
 interface Environment {
@@ -50,27 +55,52 @@ export function createApp(
     return context.json(game);
   });
 
+  const seatOf = (gameId: string, playerId: string): Promise<Seat> =>
+    findSeat(games, gameId, playerId);
+
   app.post("/games/:gameId/placements", async (context) => {
-    const request = parsePlacementRequest(await context.req.text());
-    const seat = await findSeat(
-      games,
+    const { moveNumber, point } = parsePlacementRequest(
+      await context.req.text(),
+    );
+    const seat = await seatOf(
       context.req.param("gameId"),
       context.get("playerId"),
     );
-    const placement = await placeStone(games, engine, seat, request);
-    return context.json(placement, 201);
+    const placement = {
+      type: "placement",
+      moveNumber,
+      color: seat.color,
+      point,
+    } as const;
+    return context.json(await makeMove(games, engine, seat, placement), 201);
+  });
+
+  app.post("/games/:gameId/dead-stone-proposals", async (context) => {
+    const { moveNumber, candidates } = parseDeadStoneProposalRequest(
+      await context.req.text(),
+    );
+    const seat = await seatOf(
+      context.req.param("gameId"),
+      context.get("playerId"),
+    );
+    const proposal = {
+      type: "dead-stone-proposal",
+      moveNumber,
+      color: seat.color,
+      candidates,
+    } as const;
+    return context.json(await makeMove(games, engine, seat, proposal), 201);
   });
 
   for (const [path, type] of MOVES_WITHOUT_STONES) {
     app.post(`/games/:gameId/${path}`, async (context) => {
-      const request = parseNextMoveRequest(await context.req.text());
-      const seat = await findSeat(
-        games,
+      const { moveNumber } = parseNextMoveRequest(await context.req.text());
+      const seat = await seatOf(
         context.req.param("gameId"),
         context.get("playerId"),
       );
-      const move = await passOrResign(games, engine, seat, type, request);
-      return context.json(move, 201);
+      const move = { type, moveNumber, color: seat.color };
+      return context.json(await makeMove(games, engine, seat, move), 201);
     });
   }
 

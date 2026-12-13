@@ -30,7 +30,13 @@ interface ReplyBody {
   moves?: Move[];
 }
 
-export type MoveKind = "placements" | "passes" | "resignations";
+export type MoveKind =
+  | "placements"
+  | "passes"
+  | "resignations"
+  | "dead-stone-proposals"
+  | "acceptances"
+  | "disputes";
 
 export interface Reply {
   status: number;
@@ -56,6 +62,14 @@ export interface GameplayApi {
   ): Promise<Reply>;
   pass(playerId: string, gameId: string, moveNumber: number): Promise<Reply>;
   resign(playerId: string, gameId: string, moveNumber: number): Promise<Reply>;
+  proposeDeadStones(
+    playerId: string,
+    gameId: string,
+    moveNumber: number,
+    candidates: Point[],
+  ): Promise<Reply>;
+  accept(playerId: string, gameId: string, moveNumber: number): Promise<Reply>;
+  dispute(playerId: string, gameId: string, moveNumber: number): Promise<Reply>;
   submitMove(
     kind: MoveKind,
     playerId: string,
@@ -157,6 +171,22 @@ export async function startGameplayApi(now?: () => Date): Promise<GameplayApi> {
         gameId,
         JSON.stringify({ moveNumber }),
       ),
+    proposeDeadStones: (playerId, gameId, moveNumber, candidates) =>
+      submitMove(
+        "dead-stone-proposals",
+        playerId,
+        gameId,
+        JSON.stringify({ moveNumber, candidates }),
+      ),
+    accept: (playerId, gameId, moveNumber) =>
+      submitMove(
+        "acceptances",
+        playerId,
+        gameId,
+        JSON.stringify({ moveNumber }),
+      ),
+    dispute: (playerId, gameId, moveNumber) =>
+      submitMove("disputes", playerId, gameId, JSON.stringify({ moveNumber })),
     submitMove,
     turnOnNotifications: (playerId, requestBody) =>
       turnOnNotifications({ playerId }, requestBody),
