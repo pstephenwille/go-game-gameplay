@@ -15,7 +15,7 @@ const LONGEST_PUSH_RETRY_SECONDS = 60;
 const LONGEST_NOTIFICATION_RETRY_SECONDS = 60 * 60;
 const MOST_NOTIFICATION_RETRIES = 2;
 /** Push services are told who sends to them. */
-const SITE_URL = "https://d29ndho0eukeqh.cloudfront.net";
+const SITE_URL = "https://go.swille.site";
 /** Created by infra/aws-account/create-deploy-role.sh; the deploy role may create only roles bound by it. */
 const PERMISSIONS_BOUNDARY = "go-game-gameplay-boundary";
 const FAILED_EVENT_RETENTION_SECONDS = 14 * 24 * 60 * 60;
