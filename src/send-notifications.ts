@@ -1,22 +1,22 @@
 import type { Engine } from "@pstephenwille/go-game-engine";
 import type { DynamoDBStreamEvent } from "aws-lambda";
-import { colorToMove, type GameRecord } from "./game.ts";
+import type { GameRecord } from "./game.ts";
 import { readGameChange } from "./game-change.ts";
 import type { NotificationSubscriptionStore } from "./notification-subscription-store.ts";
 import type { Notification, Push } from "./push.ts";
-
-/** Whoever did not make the last Move, even when that Move ended the Game. */
-function waitingPlayer(game: GameRecord): string {
-  return colorToMove(game) === "black"
-    ? game.blackPlayerId
-    : game.whitePlayerId;
-}
 
 export function createNotificationSender(
   subscriptions: NotificationSubscriptionStore,
   engine: Engine,
   push: Push,
 ) {
+  /** The Player whose Turn is next, even when the last Move ended the Game. */
+  function waitingPlayer(game: GameRecord): string {
+    return engine.colorToMove(game) === "black"
+      ? game.blackPlayerId
+      : game.whitePlayerId;
+  }
+
   async function notificationAbout(game: GameRecord): Promise<void> {
     const playerId = waitingPlayer(game);
     const notification: Notification = {

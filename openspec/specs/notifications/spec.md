@@ -46,8 +46,13 @@ Gameplay SHALL send a Notification to all of a Player's browsers when it becomes
 
 #### Scenario: Opponent places a Stone or passes
 
-- **WHEN** Black makes a Move that doesn't end the Game
+- **WHEN** Black places a Stone or passes without ending the Game
 - **THEN** White gets a Notification that it is their turn, and Black gets none
+
+#### Scenario: Black disputes White's candidates
+
+- **WHEN** Black disputes White's candidates, so it is Black's Turn again
+- **THEN** Black gets a Notification that it is their turn, and White gets none
 
 #### Scenario: New Game
 

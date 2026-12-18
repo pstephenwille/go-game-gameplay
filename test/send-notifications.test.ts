@@ -1,7 +1,7 @@
 import { marshall } from "@aws-sdk/util-dynamodb";
 import { loadEngine } from "@pstephenwille/go-game-engine";
 import type { DynamoDBRecord } from "aws-lambda";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { generateVAPIDKeys } from "web-push";
 import type { GameRecord, Move } from "../src/game.ts";
 import {
@@ -44,6 +44,37 @@ const whiteAccepts: Move = {
   moveNumber: 4,
   color: "white",
 };
+const blackStoneInTheCorner: Move = {
+  type: "placement",
+  moveNumber: 1,
+  color: "black",
+  point: { column: 1, row: 1 },
+};
+const whiteStoneInTheCorner: Move = {
+  type: "placement",
+  moveNumber: 2,
+  color: "white",
+  point: { column: 9, row: 9 },
+};
+/** Both Players place a Stone and pass, and White accepts Black's proposal but identifies Black's Stone. */
+const whiteIdentifiesBlacksStone: Move[] = [
+  blackStoneInTheCorner,
+  whiteStoneInTheCorner,
+  { type: "pass", moveNumber: 3, color: "black" },
+  { type: "pass", moveNumber: 4, color: "white" },
+  {
+    type: "dead-stone-proposal",
+    moveNumber: 5,
+    color: "black",
+    candidates: [{ column: 9, row: 9 }],
+  },
+  {
+    type: "acceptance",
+    moveNumber: 6,
+    color: "white",
+    candidates: [{ column: 1, row: 1 }],
+  },
+];
 const blackResigns: Move = {
   type: "resignation",
   moveNumber: 1,
@@ -155,6 +186,41 @@ test("an Acceptance tells Black that the Game has ended", async () => {
 
   expect(pushService.received(black)).toEqual([gameEnded]);
   expect(pushService.received(white)).toEqual([]);
+});
+
+describe("After White accepts Black's proposal and identifies Black Stones", () => {
+  test("Black is told it is their Turn to answer", async () => {
+    await send(recorded(...whiteIdentifiesBlacksStone));
+
+    expect(pushService.received(black)).toEqual([yourTurn]);
+    expect(pushService.received(white)).toEqual([]);
+  });
+
+  test("Black's Acceptance tells White that the Game has ended", async () => {
+    await send(
+      recorded(...whiteIdentifiesBlacksStone, {
+        type: "acceptance",
+        moveNumber: 7,
+        color: "black",
+      }),
+    );
+
+    expect(pushService.received(white)).toEqual([gameEnded]);
+    expect(pushService.received(black)).toEqual([]);
+  });
+
+  test("Black's Dispute tells Black it is their Turn again", async () => {
+    await send(
+      recorded(...whiteIdentifiesBlacksStone, {
+        type: "dispute",
+        moveNumber: 7,
+        color: "black",
+      }),
+    );
+
+    expect(pushService.received(black)).toEqual([yourTurn]);
+    expect(pushService.received(white)).toEqual([]);
+  });
 });
 
 test.each([

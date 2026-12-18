@@ -69,6 +69,12 @@ export interface GameplayApi {
     candidates: Point[],
   ): Promise<Reply>;
   accept(playerId: string, gameId: string, moveNumber: number): Promise<Reply>;
+  acceptIdentifying(
+    playerId: string,
+    gameId: string,
+    moveNumber: number,
+    candidates: Point[],
+  ): Promise<Reply>;
   dispute(playerId: string, gameId: string, moveNumber: number): Promise<Reply>;
   submitMove(
     kind: MoveKind,
@@ -184,6 +190,13 @@ export async function startGameplayApi(now?: () => Date): Promise<GameplayApi> {
         playerId,
         gameId,
         JSON.stringify({ moveNumber }),
+      ),
+    acceptIdentifying: (playerId, gameId, moveNumber, candidates) =>
+      submitMove(
+        "acceptances",
+        playerId,
+        gameId,
+        JSON.stringify({ moveNumber, candidates }),
       ),
     dispute: (playerId, gameId, moveNumber) =>
       submitMove("disputes", playerId, gameId, JSON.stringify({ moveNumber })),

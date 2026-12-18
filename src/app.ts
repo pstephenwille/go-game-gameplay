@@ -6,6 +6,7 @@ import type { GameStore } from "./game-store.ts";
 import { GameplayProblem } from "./gameplay-problem.ts";
 import { makeMove } from "./make-move.ts";
 import {
+  parseAcceptanceRequest,
   parseDeadStoneProposalRequest,
   parseNextMoveRequest,
   parsePlacementRequest,
@@ -19,7 +20,6 @@ import type { NotificationSubscriptionStore } from "./notification-subscription-
 const MOVES_WITHOUT_STONES = [
   ["passes", "pass"],
   ["resignations", "resignation"],
-  ["acceptances", "acceptance"],
   ["disputes", "dispute"],
 ] as const;
 
@@ -90,6 +90,23 @@ export function createApp(
       candidates,
     } as const;
     return context.json(await makeMove(games, engine, seat, proposal), 201);
+  });
+
+  app.post("/games/:gameId/acceptances", async (context) => {
+    const { moveNumber, candidates = [] } = parseAcceptanceRequest(
+      await context.req.text(),
+    );
+    const seat = await seatOf(
+      context.req.param("gameId"),
+      context.get("playerId"),
+    );
+    const acceptance = {
+      type: "acceptance",
+      moveNumber,
+      color: seat.color,
+      ...(candidates.length > 0 && { candidates }),
+    } as const;
+    return context.json(await makeMove(games, engine, seat, acceptance), 201);
   });
 
   for (const [path, type] of MOVES_WITHOUT_STONES) {

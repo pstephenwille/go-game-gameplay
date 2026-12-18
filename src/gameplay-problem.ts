@@ -31,20 +31,25 @@ const PROBLEMS = {
   },
   "answer-due": {
     status: 422,
-    title: "Accept or dispute the Dead Stone Proposal",
+    title: "Accept or dispute the other Player's candidates",
   },
   "no-dead-stone-proposal-due": {
     status: 422,
     title: "A Dead Stone Proposal is due only after both Players pass",
   },
-  "no-dead-stone-proposal": {
+  "no-candidates-to-answer": {
     status: 422,
-    title: "There is no Dead Stone Proposal to answer",
+    title: "There are no candidates for you to answer",
+  },
+  "candidates-not-allowed": {
+    status: 422,
+    title:
+      "Only White's Acceptance of a Dead Stone Proposal may identify Stones",
   },
   "point-empty": { status: 422, title: "That Point has no Stone" },
   "own-stone": {
     status: 422,
-    title: "Propose only the other Player's Stones as dead",
+    title: "Identify only the other Player's Stones as dead",
   },
 } as const;
 

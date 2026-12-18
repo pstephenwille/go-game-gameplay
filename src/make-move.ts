@@ -1,6 +1,6 @@
 import type { Engine } from "@pstephenwille/go-game-engine";
 import type { Seat } from "./find-seat.ts";
-import { colorToMove, type Move, nextMoveNumber } from "./game.ts";
+import { type Move, nextMoveNumber } from "./game.ts";
 import type { GameStore } from "./game-store.ts";
 import { GameplayProblem } from "./gameplay-problem.ts";
 
@@ -15,7 +15,8 @@ export async function makeMove(
     throw new GameplayProblem("stale-move-number");
   }
   if (engine.gameEnd(game)) throw new GameplayProblem("game-ended");
-  if (color !== colorToMove(game)) throw new GameplayProblem("not-your-turn");
+  if (color !== engine.colorToMove(game))
+    throw new GameplayProblem("not-your-turn");
   const problem = engine.checkMove(game, move);
   if (problem) throw new GameplayProblem(problem);
 

@@ -23,6 +23,11 @@ export interface DeadStoneProposalRequest {
   candidates: Point[];
 }
 
+export interface AcceptanceRequest {
+  moveNumber: number;
+  candidates?: Point[];
+}
+
 const ajv = new Ajv2020();
 
 const isNextMoveRequest = ajv.compile<NextMoveRequest>(nextMoveSchema);
@@ -46,6 +51,24 @@ const isDeadStoneProposalRequest = ajv.compile<DeadStoneProposalRequest>({
     candidates: { type: "array", uniqueItems: true, items: pointSchema },
   },
 });
+
+const isAcceptanceRequest = ajv.compile<AcceptanceRequest>({
+  type: "object",
+  required: ["moveNumber"],
+  additionalProperties: false,
+  properties: {
+    moveNumber: { type: "integer", minimum: 1 },
+    candidates: { type: "array", uniqueItems: true, items: pointSchema },
+  },
+});
+
+export function parseAcceptanceRequest(body: string): AcceptanceRequest {
+  const request = parseJson(body);
+  if (!isAcceptanceRequest(request)) {
+    throw new GameplayProblem("malformed-request");
+  }
+  return request;
+}
 
 export function parseDeadStoneProposalRequest(
   body: string,
