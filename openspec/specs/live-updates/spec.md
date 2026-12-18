@@ -74,7 +74,7 @@ Each recorded Pass SHALL be sent as a `PlayerPassed` event, and each Resignation
 
 ### Requirement: Announce each Dead Stone Proposal, Acceptance and Dispute
 
-Gameplay SHALL send each recorded Dead Stone Proposal, Acceptance and Dispute to every connection to its Game, as the contract's `DeadStonesProposed`, `ProposalAccepted` and `ProposalDisputed` events.
+Gameplay SHALL send each recorded Dead Stone Proposal, Acceptance and Dispute to every connection to its Game, as the contract's `DeadStonesProposed`, `CandidatesAccepted` and `CandidatesDisputed` events.
 
 #### Scenario: White sees the proposal
 
@@ -84,4 +84,9 @@ Gameplay SHALL send each recorded Dead Stone Proposal, Acceptance and Dispute to
 #### Scenario: Black sees the answer
 
 - **WHEN** White accepts or disputes
-- **THEN** both Players' connections receive `ProposalAccepted` or `ProposalDisputed`
+- **THEN** both Players' connections receive `CandidatesAccepted` or `CandidatesDisputed`
+
+#### Scenario: White sees Black's answer
+
+- **WHEN** Black accepts or disputes White's candidates
+- **THEN** both Players' connections receive `CandidatesAccepted` or `CandidatesDisputed`

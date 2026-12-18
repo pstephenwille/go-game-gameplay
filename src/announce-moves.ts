@@ -28,13 +28,13 @@ function describeMove(gameId: string, move: Move): string {
       });
     case "acceptance":
       return JSON.stringify({
-        type: "ProposalAccepted",
+        type: "CandidatesAccepted",
         gameId,
         acceptance: move,
       });
     case "dispute":
       return JSON.stringify({
-        type: "ProposalDisputed",
+        type: "CandidatesDisputed",
         gameId,
         dispute: move,
       });

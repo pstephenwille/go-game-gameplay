@@ -151,13 +151,24 @@ const PROPOSAL: Move = {
 test.each([
   ["DeadStonesProposed", "proposal", BOTH_PASSED, PROPOSAL],
   [
-    "ProposalAccepted",
+    "CandidatesAccepted",
     "acceptance",
     [...BOTH_PASSED, PROPOSAL],
     { type: "acceptance", moveNumber: 4, color: "white" },
   ],
   [
-    "ProposalDisputed",
+    "CandidatesAccepted",
+    "acceptance",
+    [...BOTH_PASSED, PROPOSAL],
+    {
+      type: "acceptance",
+      moveNumber: 4,
+      color: "white",
+      candidates: [{ column: 1, row: 1 }],
+    },
+  ],
+  [
+    "CandidatesDisputed",
     "dispute",
     [...BOTH_PASSED, PROPOSAL],
     { type: "dispute", moveNumber: 4, color: "white" },

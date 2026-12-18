@@ -161,7 +161,7 @@ describe("an Acceptance", () => {
     const reply = await api.accept(white(), game.gameId, 2);
 
     expect(reply.status).toBe(422);
-    expect(reply.body.code).toBe("no-dead-stone-proposal");
+    expect(reply.body.code).toBe("no-candidates-to-answer");
   });
 
   test("is rejected from Black", async () => {
@@ -209,5 +209,156 @@ describe("a Dispute", () => {
 
     expect(reply.status).toBe(409);
     expect(reply.body.code).toBe("game-ended");
+  });
+});
+
+describe("After Black proposes White's dead Stones", () => {
+  describe("White's Acceptance", () => {
+    test("can identify Black Stones, which Black then answers", async () => {
+      await proposeWhiteStone();
+
+      const reply = await api.acceptIdentifying(white(), game.gameId, 6, [
+        BLACK_STONE,
+      ]);
+
+      expect(reply.status).toBe(201);
+      expect(reply.body).toEqual({
+        type: "acceptance",
+        moveNumber: 6,
+        color: "white",
+        candidates: [BLACK_STONE],
+      });
+      const whitesNextMove = await api.pass(white(), game.gameId, 7);
+      expect(whitesNextMove.body.code).toBe("not-your-turn");
+    });
+
+    test("can identify no Stones, which ends the Game", async () => {
+      await proposeWhiteStone();
+
+      const reply = await api.acceptIdentifying(white(), game.gameId, 6, []);
+
+      expect(reply.status).toBe(201);
+      expect(reply.body).toEqual({
+        type: "acceptance",
+        moveNumber: 6,
+        color: "white",
+      });
+      const afterwards = await api.pass(black(), game.gameId, 7);
+      expect(afterwards.body.code).toBe("game-ended");
+    });
+
+    test.each([
+      ["point-empty", EMPTY_POINT],
+      ["own-stone", WHITE_STONE],
+      ["point-off-board", OFF_THE_BOARD],
+    ])("cannot identify a candidate that is %s", async (code, candidate) => {
+      await proposeWhiteStone();
+
+      const reply = await api.acceptIdentifying(white(), game.gameId, 6, [
+        candidate,
+      ]);
+
+      expect(reply.status).toBe(422);
+      expect(reply.body.code).toBe(code);
+      expect(await recordedMoves()).toHaveLength(5);
+    });
+
+    test.each([
+      '{ "moveNumber": 6, "candidates": {} }',
+      '{ "moveNumber": 6, "candidates": [{ "column": 1 }] }',
+      '{ "moveNumber": 6, "candidates": [{ "column": 1, "row": 1 }, { "column": 1, "row": 1 }] }',
+    ])("cannot have a malformed body: %j", async (requestBody) => {
+      await proposeWhiteStone();
+
+      const reply = await api.submitMove(
+        "acceptances",
+        white(),
+        game.gameId,
+        requestBody,
+      );
+
+      expect(reply.status).toBe(400);
+      expect(reply.body.code).toBe("malformed-request");
+    });
+  });
+});
+
+describe("After White accepts Black's proposal and identifies Black Stones", () => {
+  async function whiteIdentifiesBlackStone(): Promise<void> {
+    await proposeWhiteStone();
+    await api.acceptIdentifying(white(), game.gameId, 6, [BLACK_STONE]);
+  }
+
+  describe("Black's answer to White's candidates", () => {
+    test("can accept them, which ends the Game", async () => {
+      await whiteIdentifiesBlackStone();
+
+      const reply = await api.accept(black(), game.gameId, 7);
+
+      expect(reply.status).toBe(201);
+      expect(reply.body).toEqual({
+        type: "acceptance",
+        moveNumber: 7,
+        color: "black",
+      });
+      const afterwards = await api.pass(white(), game.gameId, 8);
+      expect(afterwards.body.code).toBe("game-ended");
+    });
+
+    test("can dispute them, which gives Black the next Turn", async () => {
+      await whiteIdentifiesBlackStone();
+
+      const reply = await api.dispute(black(), game.gameId, 7);
+
+      expect(reply.status).toBe(201);
+      expect(reply.body).toEqual({
+        type: "dispute",
+        moveNumber: 7,
+        color: "black",
+      });
+      const whitesMove = await api.placeStone(
+        white(),
+        game.gameId,
+        8,
+        EMPTY_POINT,
+      );
+      expect(whitesMove.body.code).toBe("not-your-turn");
+      const blacksMove = await api.placeStone(
+        black(),
+        game.gameId,
+        8,
+        EMPTY_POINT,
+      );
+      expect(blacksMove.status).toBe(201);
+    });
+
+    test("cannot identify Stones of its own", async () => {
+      await whiteIdentifiesBlackStone();
+
+      const reply = await api.acceptIdentifying(black(), game.gameId, 7, [
+        WHITE_STONE,
+      ]);
+
+      expect(reply.status).toBe(422);
+      expect(reply.body.code).toBe("candidates-not-allowed");
+    });
+
+    test("cannot be a Pass", async () => {
+      await whiteIdentifiesBlackStone();
+
+      const reply = await api.pass(black(), game.gameId, 7);
+
+      expect(reply.status).toBe(422);
+      expect(reply.body.code).toBe("answer-due");
+    });
+
+    test("cannot come from White", async () => {
+      await whiteIdentifiesBlackStone();
+
+      const reply = await api.accept(white(), game.gameId, 7);
+
+      expect(reply.status).toBe(409);
+      expect(reply.body.code).toBe("not-your-turn");
+    });
   });
 });

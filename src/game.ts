@@ -35,6 +35,8 @@ export interface Acceptance {
   type: "acceptance";
   moveNumber: number;
   color: Color;
+  /** Only on White's Acceptance of a Dead Stone Proposal: Points of Black Stones. */
+  candidates?: Point[];
 }
 
 export interface Dispute {
@@ -75,8 +77,4 @@ export function colorOf(game: GameRecord, playerId: string): Color | undefined {
 
 export function nextMoveNumber(game: GameRecord): number {
   return game.moves.length + 1;
-}
-
-export function colorToMove(game: GameRecord): Color {
-  return game.moves.length % 2 === 0 ? "black" : "white";
 }
