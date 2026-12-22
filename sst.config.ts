@@ -19,6 +19,8 @@ const SITE_URL = "https://go.swille.site";
 /** Created by infra/aws-account/create-deploy-role.sh; the deploy role may create only roles bound by it. */
 const PERMISSIONS_BOUNDARY = "go-game-gameplay-boundary";
 const FAILED_EVENT_RETENTION_SECONDS = 14 * 24 * 60 * 60;
+/** A Game End announced later than this is sent to the failed queue instead. */
+const OLDEST_GAME_END_TO_RETRY_SECONDS = 24 * 60 * 60;
 
 export default $config({
   app(input) {
@@ -262,8 +264,34 @@ export default $config({
       maximumRetryAttempts: MOST_NOTIFICATION_RETRIES,
     });
 
+    const eventBus = new sst.aws.Bus("Events");
+    const failedGameEnds = new sst.aws.Queue("FailedGameEnds", {
+      transform: {
+        queue: { messageRetentionSeconds: FAILED_EVENT_RETENTION_SECONDS },
+      },
+    });
+    const announceGameEnds = new sst.aws.Function("AnnounceGameEnds", {
+      ...FUNCTION_DEFAULTS,
+      handler: "src/lambda/announce-game-end.handler",
+      environment: { EVENT_BUS_NAME: eventBus.name },
+      permissions: [
+        { actions: ["events:PutEvents"], resources: [eventBus.arn] },
+        { actions: ["sqs:SendMessage"], resources: [failedGameEnds.arn] },
+        readGamesStream,
+      ],
+    });
+    new aws.lambda.EventSourceMapping("EndedGames", {
+      eventSourceArn: gamesTable.nodes.table.streamArn,
+      functionName: announceGameEnds.name,
+      startingPosition: "TRIM_HORIZON",
+      batchSize: 1,
+      maximumRecordAgeInSeconds: OLDEST_GAME_END_TO_RETRY_SECONDS,
+      destinationConfig: { onFailure: { destinationArn: failedGameEnds.arn } },
+    });
+
     const published = {
       "api-url": api.url,
+      "event-bus-arn": eventBus.arn,
       "websocket-url": liveUpdates.url,
     };
     for (const [name, value] of Object.entries(published)) {

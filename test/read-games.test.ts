@@ -78,6 +78,18 @@ test("a Game with Moves was last played at its latest one", async () => {
   expect(body.games?.[0].lastPlayedAt).toBe(LATER.toISOString());
 });
 
+test("each Move records the time it was made", async () => {
+  let time = STARTED;
+  const api = await startGameplayApi(() => time);
+  const { gameId, blackPlayerId } = await startGame(api);
+  time = LATER;
+  await api.placeStone(blackPlayerId, gameId, 1, CENTER);
+
+  const { body } = await api.readGame(blackPlayerId, gameId);
+
+  expect(body.moves).toMatchObject([{ madeAt: LATER.toISOString() }]);
+});
+
 test("a refused Move does not change when a Game was last played", async () => {
   let time = STARTED;
   const api = await startGameplayApi(() => time);

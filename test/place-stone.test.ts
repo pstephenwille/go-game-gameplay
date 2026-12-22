@@ -3,6 +3,7 @@ import { beforeEach, expect, test } from "vitest";
 import type { GameStarted } from "../src/game.ts";
 import {
   type GameplayApi,
+  MOVE_MADE_AT,
   newGame,
   startGameplayApi,
 } from "./support/gameplay-api.ts";
@@ -35,6 +36,7 @@ const blackAtCenter = {
   type: "placement",
   moveNumber: 1,
   color: "black",
+  madeAt: MOVE_MADE_AT,
   point: CENTER,
 };
 
@@ -53,7 +55,13 @@ test("White's answer is recorded after it", async () => {
 
   expect(await recordedMoves()).toEqual([
     blackAtCenter,
-    { type: "placement", moveNumber: 2, color: "white", point: BESIDE_CENTER },
+    {
+      type: "placement",
+      moveNumber: 2,
+      color: "white",
+      point: BESIDE_CENTER,
+      madeAt: MOVE_MADE_AT,
+    },
   ]);
 });
 

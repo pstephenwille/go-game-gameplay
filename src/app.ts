@@ -32,8 +32,10 @@ export function createApp(
   games: GameStore,
   engine: Engine,
   subscriptions: NotificationSubscriptionStore,
+  now: () => Date = () => new Date(),
 ) {
   const app = new Hono<Environment>();
+  const timeOfMove = () => now().toISOString();
 
   app.use(async (context, next) => {
     const { claims } = context.env.event.requestContext.authorizer.jwt;
@@ -71,6 +73,7 @@ export function createApp(
       moveNumber,
       color: seat.color,
       point,
+      madeAt: timeOfMove(),
     } as const;
     return context.json(await makeMove(games, engine, seat, placement), 201);
   });
@@ -88,6 +91,7 @@ export function createApp(
       moveNumber,
       color: seat.color,
       candidates,
+      madeAt: timeOfMove(),
     } as const;
     return context.json(await makeMove(games, engine, seat, proposal), 201);
   });
@@ -105,6 +109,7 @@ export function createApp(
       moveNumber,
       color: seat.color,
       ...(candidates.length > 0 && { candidates }),
+      madeAt: timeOfMove(),
     } as const;
     return context.json(await makeMove(games, engine, seat, acceptance), 201);
   });
@@ -116,7 +121,12 @@ export function createApp(
         context.req.param("gameId"),
         context.get("playerId"),
       );
-      const move = { type, moveNumber, color: seat.color };
+      const move = {
+        type,
+        moveNumber,
+        color: seat.color,
+        madeAt: timeOfMove(),
+      };
       return context.json(await makeMove(games, engine, seat, move), 201);
     });
   }

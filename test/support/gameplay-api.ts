@@ -3,7 +3,14 @@ import { loadEngine } from "@pstephenwille/go-game-engine";
 import type { EventBridgeEvent } from "aws-lambda";
 import { createApp } from "../../src/app.ts";
 import { createGameStartHandler } from "../../src/create-game.ts";
-import type { GameRecord, GameStarted, Move, Point } from "../../src/game.ts";
+import type {
+  Color,
+  GameRecord,
+  GameStarted,
+  Move,
+  Point,
+  Scores,
+} from "../../src/game.ts";
 import { GameStore } from "../../src/game-store.ts";
 import { NotificationSubscriptionStore } from "../../src/notification-subscription-store.ts";
 import {
@@ -17,6 +24,9 @@ import {
 } from "./tables.ts";
 
 const NO_CONTENT = 204;
+export const GAME_STARTED_AT = "2026-12-22T09:00:00.000Z";
+/** Unless a test sets the clock, every Move is made at this one time. */
+export const MOVE_MADE_AT = "2026-12-22T09:00:30.000Z";
 const NOTIFICATION_PATH = "/notification-subscription";
 
 interface ListedGame {
@@ -28,6 +38,8 @@ interface ReplyBody {
   games?: ListedGame[];
   code?: string;
   moves?: Move[];
+  winner?: Color;
+  scores?: Scores;
 }
 
 export type MoveKind =
@@ -95,17 +107,20 @@ export function newGame(): GameStarted {
     blackPlayerId: randomUUID(),
     whitePlayerId: randomUUID(),
     boardSize: 9,
+    startedAt: GAME_STARTED_AT,
   };
 }
 
-export async function startGameplayApi(now?: () => Date): Promise<GameplayApi> {
+export async function startGameplayApi(
+  now = () => new Date(MOVE_MADE_AT),
+): Promise<GameplayApi> {
   const database = connectToDynamoDbLocal();
   const games = new GameStore(database, await createGamesTable(database), now);
   const subscriptions = new NotificationSubscriptionStore(
     database,
     await createNotificationSubscriptionsTable(database),
   );
-  const app = createApp(games, await loadEngine(), subscriptions);
+  const app = createApp(games, await loadEngine(), subscriptions, now);
   const createGame = createGameStartHandler(games);
 
   async function send(

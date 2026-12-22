@@ -9,7 +9,7 @@ import {
   type FakeConnections,
   startFakeConnections,
 } from "./support/connections.ts";
-import { newGame } from "./support/gameplay-api.ts";
+import { MOVE_MADE_AT, newGame } from "./support/gameplay-api.ts";
 import { eventProblems } from "./support/gameplay-contract.ts";
 import { connectToDynamoDbLocal, createTable } from "./support/tables.ts";
 
@@ -18,17 +18,20 @@ const WHITE = "white-connection";
 const WHITE_SECOND_TAB = "white-second-connection";
 const OTHER_GAME = "other-game-connection";
 
-const { gameId, blackPlayerId, whitePlayerId, boardSize } = newGame();
+const { gameId, blackPlayerId, whitePlayerId, boardSize, startedAt } =
+  newGame();
 const first: Placement = {
   type: "placement",
   moveNumber: 1,
   color: "black",
+  madeAt: MOVE_MADE_AT,
   point: { column: 5, row: 5 },
 };
 const second: Placement = {
   type: "placement",
   moveNumber: 2,
   color: "white",
+  madeAt: MOVE_MADE_AT,
   point: { column: 6, row: 5 },
 };
 const firstPlaced = { type: "StonePlaced", gameId, placement: first };
@@ -63,6 +66,7 @@ function image(...moves: Move[]): Image {
     blackPlayerId,
     whitePlayerId,
     boardSize,
+    startedAt,
     moves,
   };
   return marshall(game) as Image;
@@ -127,7 +131,12 @@ test.each([
   ["PlayerPassed", "pass"],
   ["PlayerResigned", "resignation"],
 ] as const)("%s is announced to both Players", async (type, kind) => {
-  const move: Move = { type: kind, moveNumber: 1, color: "black" };
+  const move: Move = {
+    type: kind,
+    moveNumber: 1,
+    color: "black",
+    madeAt: MOVE_MADE_AT,
+  };
   const event = { type, gameId, [kind]: move };
 
   await announce({ dynamodb: { OldImage: image(), NewImage: image(move) } });
@@ -138,13 +147,14 @@ test.each([
 });
 
 const BOTH_PASSED: Move[] = [
-  { type: "pass", moveNumber: 1, color: "black" },
-  { type: "pass", moveNumber: 2, color: "white" },
+  { type: "pass", moveNumber: 1, color: "black", madeAt: MOVE_MADE_AT },
+  { type: "pass", moveNumber: 2, color: "white", madeAt: MOVE_MADE_AT },
 ];
 const PROPOSAL: Move = {
   type: "dead-stone-proposal",
   moveNumber: 3,
   color: "black",
+  madeAt: MOVE_MADE_AT,
   candidates: [{ column: 9, row: 9 }],
 };
 
@@ -154,7 +164,7 @@ test.each([
     "CandidatesAccepted",
     "acceptance",
     [...BOTH_PASSED, PROPOSAL],
-    { type: "acceptance", moveNumber: 4, color: "white" },
+    { type: "acceptance", moveNumber: 4, color: "white", madeAt: MOVE_MADE_AT },
   ],
   [
     "CandidatesAccepted",
@@ -164,6 +174,7 @@ test.each([
       type: "acceptance",
       moveNumber: 4,
       color: "white",
+      madeAt: MOVE_MADE_AT,
       candidates: [{ column: 1, row: 1 }],
     },
   ],
@@ -171,7 +182,7 @@ test.each([
     "CandidatesDisputed",
     "dispute",
     [...BOTH_PASSED, PROPOSAL],
-    { type: "dispute", moveNumber: 4, color: "white" },
+    { type: "dispute", moveNumber: 4, color: "white", madeAt: MOVE_MADE_AT },
   ],
 ] as const)(
   "%s is announced to both Players",

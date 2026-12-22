@@ -1,8 +1,31 @@
 import type { Engine } from "@pstephenwille/go-game-engine";
 import type { Seat } from "./find-seat.ts";
-import { type Move, nextMoveNumber } from "./game.ts";
-import type { GameStore } from "./game-store.ts";
+import {
+  type Color,
+  type GameRecord,
+  type Move,
+  nextMoveNumber,
+} from "./game.ts";
+import type { GameStore, WinnerAndScores } from "./game-store.ts";
 import { GameplayProblem } from "./gameplay-problem.ts";
+
+function otherColor(color: Color): Color {
+  return color === "black" ? "white" : "black";
+}
+
+/** Worked out once, at Game End, and recorded with the Move that ended it (ADR 0014). */
+function decideGameEnd(
+  engine: Engine,
+  gameAfterMove: GameRecord,
+): WinnerAndScores | undefined {
+  const gameEnd = engine.gameEnd(gameAfterMove);
+  if (!gameEnd) return undefined;
+  if (gameEnd.reason === "resignation") {
+    return { winner: otherColor(gameEnd.resignedColor) };
+  }
+  const { winner, black, white } = engine.score(gameAfterMove);
+  return { winner, scores: { black: black.total, white: white.total } };
+}
 
 /** Whose turn and which move number are Gameplay's to judge; the rules are the engine's. */
 export async function makeMove(
@@ -20,7 +43,12 @@ export async function makeMove(
   const problem = engine.checkMove(game, move);
   if (problem) throw new GameplayProblem(problem);
 
-  const recorded = await games.recordIfNext(game.gameId, move);
+  const gameAfterMove = { ...game, moves: [...game.moves, move] };
+  const recorded = await games.recordIfNext(
+    game.gameId,
+    move,
+    decideGameEnd(engine, gameAfterMove),
+  );
   if (!recorded) throw new GameplayProblem("stale-move-number");
   return move;
 }

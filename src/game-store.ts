@@ -8,6 +8,8 @@ import {
 } from "@aws-sdk/lib-dynamodb";
 import type { GameRecord, Move } from "./game.ts";
 
+export type WinnerAndScores = Pick<GameRecord, "winner" | "scores">;
+
 const PLAYER_INDEXES = [
   { IndexName: "BlackPlayer", playerField: "blackPlayerId" },
   { IndexName: "WhitePlayer", playerField: "whitePlayerId" },
@@ -99,19 +101,28 @@ export class GameStore {
     return this.#now().toISOString();
   }
 
-  async recordIfNext(gameId: string, move: Move): Promise<boolean> {
+  /** A Move that ends the Game is recorded together with its Winner and Scores, so no reader sees one without the other. */
+  async recordIfNext(
+    gameId: string,
+    move: Move,
+    gameEnd: WinnerAndScores = {},
+  ): Promise<boolean> {
+    const endFields = Object.entries(gameEnd);
+    const setEndFields = endFields.map(([field]) => `, ${field} = :${field}`);
     try {
       await this.#database.send(
         new UpdateCommand({
           TableName: this.#tableName,
           Key: { gameId },
-          UpdateExpression:
-            "SET moves = list_append(moves, :newMoves), lastPlayedAt = :playedAt",
+          UpdateExpression: `SET moves = list_append(moves, :newMoves), lastPlayedAt = :playedAt${setEndFields.join("")}`,
           ConditionExpression: "size(moves) = :earlierMoves",
           ExpressionAttributeValues: {
             ":newMoves": [move],
             ":playedAt": this.#timestamp(),
             ":earlierMoves": move.moveNumber - 1,
+            ...Object.fromEntries(
+              endFields.map(([field, value]) => [`:${field}`, value]),
+            ),
           },
         }),
       );
