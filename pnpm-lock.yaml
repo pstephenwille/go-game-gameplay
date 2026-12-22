@@ -172,9 +172,6 @@ importers:
       '@aws-sdk/client-dynamodb':
         specifier: 3.1187.0
         version: 3.1187.0
-      '@aws-sdk/client-eventbridge':
-        specifier: 3.1187.0
-        version: 3.1187.0
       '@aws-sdk/lib-dynamodb':
         specifier: 3.1187.0
         version: 3.1187.0(@aws-sdk/client-dynamodb@3.1187.0)
@@ -207,8 +204,8 @@ importers:
         specifier: 2.6.10
         version: 2.6.10
       '@pstephenwille/go-game-domain':
-        specifier: 0.20.0
-        version: 0.20.0
+        specifier: 0.21.0
+        version: 0.21.0
       '@types/aws-lambda':
         specifier: 8.10.164
         version: 8.10.164
@@ -249,10 +246,6 @@ packages:
 
   '@aws-sdk/client-dynamodb@3.1187.0':
     resolution: {integrity: sha512-ysvQfjOUxeeM/4dsSViyUNXpTGkWVCoPDqIgBa82LGztfwqvweQkNiBPNjT2PeCs0F3LS9yffNB8L3By2OLrBQ==}
-    engines: {node: '>=20.0.0'}
-
-  '@aws-sdk/client-eventbridge@3.1187.0':
-    resolution: {integrity: sha512-i20K1aB6CrvEoS9+hg5/lFPUmoogZQibY75S+AEZcmyYpnQyoAfY95I9FN8oflug2cr9wOBGci61IoyE6RTnPg==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/client-lambda@3.1187.0':
@@ -491,8 +484,8 @@ packages:
   '@protobufjs/utf8@1.1.2':
     resolution: {integrity: sha512-b1UQwcEZ4yCnMCD8DAL1VlbvBJE9/IX4FTIp7BG1xYpf29SLazLSrqUkj4w7Y5y7cCVP6E5tcqqcI0xemPkHug==}
 
-  '@pstephenwille/go-game-domain@0.20.0':
-    resolution: {integrity: sha512-I47yM7QKgcmyfyXfQm1KePR67/BrW03qBaOjsWMo+rKxaLZMYMD1YXRNmThcEp4OT0+h3spQ1xtu0bdz5Or2Mg==, tarball: https://npm.pkg.github.com/download/@pstephenwille/go-game-domain/0.20.0/45506ebf6ddc7788afb33f83e6a74101d7d6eda4}
+  '@pstephenwille/go-game-domain@0.21.0':
+    resolution: {integrity: sha512-ozLkULfK9oJEobHC6HQNtbsxX3meAz7HoM1KQ6Jl5HCLELOxwOoRYazxnBfyVJ9CZngoJn/dqkGw3QgkwSMy/Q==, tarball: https://npm.pkg.github.com/download/@pstephenwille/go-game-domain/0.21.0/9847b0178853f5f38b98a029c9500ccb4a44395c}
 
   '@pstephenwille/go-game-engine@0.7.0':
     resolution: {integrity: sha512-Z5qsushVAJVFN+vzOoCSlaSBmYoXX0ViT1NKDy8mBfWfoC+QVxFE3Ux1ynCboKat2Hfr6bVBb7Qs/cvL2AqOww==, tarball: https://npm.pkg.github.com/download/@pstephenwille/go-game-engine/0.7.0/4fac3a43b31f5c64b9e6180b65ee98ebee855e38}
@@ -1738,18 +1731,6 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/client-eventbridge@3.1187.0':
-    dependencies:
-      '@aws-sdk/core': 3.981.3
-      '@aws-sdk/credential-provider-node': 3.972.101
-      '@aws-sdk/signature-v4-multi-region': 3.996.53
-      '@aws-sdk/types': 3.975.2
-      '@smithy/core': 3.42.0
-      '@smithy/fetch-http-handler': 5.8.1
-      '@smithy/node-http-handler': 4.14.2
-      '@smithy/types': 4.21.0
-      tslib: 2.9.1
-
   '@aws-sdk/client-lambda@3.1187.0':
     dependencies:
       '@aws-sdk/core': 3.981.3
@@ -2059,7 +2040,7 @@ snapshots:
 
   '@protobufjs/utf8@1.1.2': {}
 
-  '@pstephenwille/go-game-domain@0.20.0': {}
+  '@pstephenwille/go-game-domain@0.21.0': {}
 
   '@pstephenwille/go-game-engine@0.7.0': {}
 

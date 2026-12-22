@@ -14,12 +14,6 @@
       "Resource": "arn:aws:sqs:us-east-1:ACCOUNT_ID:go-game-gameplay-*"
     },
     {
-      "Sid": "GameEndEvents",
-      "Effect": "Allow",
-      "Action": "events:PutEvents",
-      "Resource": "arn:aws:events:us-east-1:ACCOUNT_ID:event-bus/go-game-gameplay-*"
-    },
-    {
       "Sid": "WebSocketConnections",
       "Effect": "Allow",
       "Action": "execute-api:ManageConnections",
