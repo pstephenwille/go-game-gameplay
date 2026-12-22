@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import type { Placement } from "../src/game.ts";
 import { eventProblems } from "../test/support/gameplay-contract.ts";
 import { newSubscription } from "../test/support/notification-subscriptions.ts";
 import { type SignedInAccount, TemporaryAccounts } from "./accounts.ts";
@@ -127,6 +128,7 @@ test("Black's Stone reaches both connected Players", async () => {
 
   const response = await placeStone(deployment, gameId, blackToken, 1, CENTER);
   expect(response.status).toBe(201);
+  const recorded = (await response.json()) as Placement;
 
   const { event } = await white.stone(1);
   expect(eventProblems(event)).toBe("");
@@ -138,6 +140,7 @@ test("Black's Stone reaches both connected Players", async () => {
       moveNumber: 1,
       color: "black",
       point: CENTER,
+      madeAt: recorded.madeAt,
     },
   });
   expect((await black.stone(1)).event).toEqual(event);
