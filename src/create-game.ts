@@ -6,12 +6,14 @@ export function createGameStartHandler(games: GameStore) {
   return async ({
     detail,
   }: EventBridgeEvent<"GameStarted", GameStarted>): Promise<void> => {
-    const { gameId, blackPlayerId, whitePlayerId, boardSize } = detail;
+    const { gameId, blackPlayerId, whitePlayerId, boardSize, startedAt } =
+      detail;
     await games.addIfNew({
       gameId,
       blackPlayerId,
       whitePlayerId,
       boardSize,
+      startedAt,
       moves: [],
     });
   };

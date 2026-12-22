@@ -17,7 +17,7 @@ beforeEach(async () => {
 });
 
 test.each(["blackPlayerId", "whitePlayerId"] as const)(
-  "a started Game can be read by its %s, and has no Moves",
+  "a started Game can be read by its %s, started when its Challenge was accepted, and has no Moves",
   async (player) => {
     const reply = await api.readGame(game[player], game.gameId);
 
@@ -27,6 +27,7 @@ test.each(["blackPlayerId", "whitePlayerId"] as const)(
       blackPlayerId: game.blackPlayerId,
       whitePlayerId: game.whitePlayerId,
       boardSize: 9,
+      startedAt: game.startedAt,
       moves: [],
     });
   },

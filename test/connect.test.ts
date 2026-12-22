@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from "vitest";
 import { type ConnectEvent, createConnectHandler } from "../src/connect.ts";
 import { ConnectionStore } from "../src/connection-store.ts";
 import { GameStore } from "../src/game-store.ts";
-import { newGame } from "./support/gameplay-api.ts";
+import { GAME_STARTED_AT, newGame } from "./support/gameplay-api.ts";
 import { connectToDynamoDbLocal, createTable } from "./support/tables.ts";
 
 const TWO_HOURS_IN_SECONDS = 2 * 60 * 60;
@@ -22,6 +22,7 @@ beforeEach(async () => {
     blackPlayerId,
     whitePlayerId,
     boardSize: 9,
+    startedAt: GAME_STARTED_AT,
     moves: [],
   });
   connections = new ConnectionStore(

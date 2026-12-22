@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import type { GameStarted, Point } from "../src/game.ts";
 import {
   type GameplayApi,
+  MOVE_MADE_AT,
   newGame,
   startGameplayApi,
 } from "./support/gameplay-api.ts";
@@ -51,6 +52,7 @@ describe("a Dead Stone Proposal", () => {
       type: "dead-stone-proposal",
       moveNumber: 5,
       color: "black",
+      madeAt: MOVE_MADE_AT,
       candidates: [WHITE_STONE],
     };
 
@@ -149,6 +151,7 @@ describe("an Acceptance", () => {
       type: "acceptance",
       moveNumber: 6,
       color: "white",
+      madeAt: MOVE_MADE_AT,
     });
     const afterwards = await api.pass(black(), game.gameId, 7);
     expect(afterwards.status).toBe(409);
@@ -194,6 +197,7 @@ describe("a Dispute", () => {
       type: "dispute",
       moveNumber: 6,
       color: "white",
+      madeAt: MOVE_MADE_AT,
     });
     const next = await api.placeStone(black(), game.gameId, 7, EMPTY_POINT);
     expect(next.status).toBe(201);
@@ -226,6 +230,7 @@ describe("After Black proposes White's dead Stones", () => {
         type: "acceptance",
         moveNumber: 6,
         color: "white",
+        madeAt: MOVE_MADE_AT,
         candidates: [BLACK_STONE],
       });
       const whitesNextMove = await api.pass(white(), game.gameId, 7);
@@ -242,6 +247,7 @@ describe("After Black proposes White's dead Stones", () => {
         type: "acceptance",
         moveNumber: 6,
         color: "white",
+        madeAt: MOVE_MADE_AT,
       });
       const afterwards = await api.pass(black(), game.gameId, 7);
       expect(afterwards.body.code).toBe("game-ended");
@@ -300,6 +306,7 @@ describe("After White accepts Black's proposal and identifies Black Stones", () 
         type: "acceptance",
         moveNumber: 7,
         color: "black",
+        madeAt: MOVE_MADE_AT,
       });
       const afterwards = await api.pass(white(), game.gameId, 8);
       expect(afterwards.body.code).toBe("game-ended");
@@ -315,6 +322,7 @@ describe("After White accepts Black's proposal and identifies Black Stones", () 
         type: "dispute",
         moveNumber: 7,
         color: "black",
+        madeAt: MOVE_MADE_AT,
       });
       const whitesMove = await api.placeStone(
         white(),

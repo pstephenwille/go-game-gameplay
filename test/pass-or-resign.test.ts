@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import type { GameStarted } from "../src/game.ts";
 import {
   type GameplayApi,
+  MOVE_MADE_AT,
   newGame,
   startGameplayApi,
 } from "./support/gameplay-api.ts";
@@ -40,7 +41,12 @@ async function recordedMoves() {
 }
 
 test("a Pass is recorded, and it is the other Player's turn", async () => {
-  const pass = { type: "pass", moveNumber: 1, color: "black" };
+  const pass = {
+    type: "pass",
+    moveNumber: 1,
+    color: "black",
+    madeAt: MOVE_MADE_AT,
+  };
 
   const reply = await blackPasses(1);
 
@@ -51,7 +57,12 @@ test("a Pass is recorded, and it is the other Player's turn", async () => {
 });
 
 test("a Resignation is recorded", async () => {
-  const resignation = { type: "resignation", moveNumber: 1, color: "black" };
+  const resignation = {
+    type: "resignation",
+    moveNumber: 1,
+    color: "black",
+    madeAt: MOVE_MADE_AT,
+  };
 
   const reply = await api.resign(game.blackPlayerId, game.gameId, 1);
 

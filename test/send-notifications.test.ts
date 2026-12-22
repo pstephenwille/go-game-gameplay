@@ -10,7 +10,7 @@ import {
 } from "../src/notification-subscription-store.ts";
 import { createPush } from "../src/push.ts";
 import { createNotificationSender } from "../src/send-notifications.ts";
-import { newGame } from "./support/gameplay-api.ts";
+import { MOVE_MADE_AT, newGame } from "./support/gameplay-api.ts";
 import { schemaProblems } from "./support/gameplay-contract.ts";
 import {
   type FakePushService,
@@ -21,7 +21,8 @@ import {
   createNotificationSubscriptionsTable,
 } from "./support/tables.ts";
 
-const { gameId, blackPlayerId, whitePlayerId, boardSize } = newGame();
+const { gameId, blackPlayerId, whitePlayerId, boardSize, startedAt } =
+  newGame();
 const yourTurn = { type: "Notification", gameId, reason: "your-turn" };
 const gameEnded = { type: "Notification", gameId, reason: "game-ended" };
 
@@ -29,49 +30,66 @@ const blackStone: Move = {
   type: "placement",
   moveNumber: 1,
   color: "black",
+  madeAt: MOVE_MADE_AT,
   point: { column: 5, row: 5 },
 };
-const blackPass: Move = { type: "pass", moveNumber: 1, color: "black" };
-const whitePass: Move = { type: "pass", moveNumber: 2, color: "white" };
+const blackPass: Move = {
+  type: "pass",
+  moveNumber: 1,
+  color: "black",
+  madeAt: MOVE_MADE_AT,
+};
+const whitePass: Move = {
+  type: "pass",
+  moveNumber: 2,
+  color: "white",
+  madeAt: MOVE_MADE_AT,
+};
 const blackProposes: Move = {
   type: "dead-stone-proposal",
   moveNumber: 3,
   color: "black",
+  madeAt: MOVE_MADE_AT,
   candidates: [],
 };
 const whiteAccepts: Move = {
   type: "acceptance",
   moveNumber: 4,
   color: "white",
+  madeAt: MOVE_MADE_AT,
 };
 const blackStoneInTheCorner: Move = {
   type: "placement",
   moveNumber: 1,
   color: "black",
+  madeAt: MOVE_MADE_AT,
   point: { column: 1, row: 1 },
 };
 const whiteStoneInTheCorner: Move = {
   type: "placement",
   moveNumber: 2,
   color: "white",
+  madeAt: MOVE_MADE_AT,
   point: { column: 9, row: 9 },
 };
 /** Both Players place a Stone and pass, and White accepts Black's proposal but identifies Black's Stone. */
 const whiteIdentifiesBlacksStone: Move[] = [
   blackStoneInTheCorner,
   whiteStoneInTheCorner,
-  { type: "pass", moveNumber: 3, color: "black" },
-  { type: "pass", moveNumber: 4, color: "white" },
+  { type: "pass", moveNumber: 3, color: "black", madeAt: MOVE_MADE_AT },
+  { type: "pass", moveNumber: 4, color: "white", madeAt: MOVE_MADE_AT },
   {
     type: "dead-stone-proposal",
     moveNumber: 5,
     color: "black",
+    madeAt: MOVE_MADE_AT,
     candidates: [{ column: 9, row: 9 }],
   },
   {
     type: "acceptance",
     moveNumber: 6,
     color: "white",
+    madeAt: MOVE_MADE_AT,
     candidates: [{ column: 1, row: 1 }],
   },
 ];
@@ -79,6 +97,7 @@ const blackResigns: Move = {
   type: "resignation",
   moveNumber: 1,
   color: "black",
+  madeAt: MOVE_MADE_AT,
 };
 
 let pushService: FakePushService;
@@ -122,6 +141,7 @@ function image(...moves: Move[]) {
     blackPlayerId,
     whitePlayerId,
     boardSize,
+    startedAt,
     moves,
   };
   return marshall(game) as NonNullable<DynamoDBRecord["dynamodb"]>["NewImage"];
@@ -202,6 +222,7 @@ describe("After White accepts Black's proposal and identifies Black Stones", () 
         type: "acceptance",
         moveNumber: 7,
         color: "black",
+        madeAt: MOVE_MADE_AT,
       }),
     );
 
@@ -215,6 +236,7 @@ describe("After White accepts Black's proposal and identifies Black Stones", () 
         type: "dispute",
         moveNumber: 7,
         color: "black",
+        madeAt: MOVE_MADE_AT,
       }),
     );
 
