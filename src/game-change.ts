@@ -1,17 +1,18 @@
 import { unmarshall } from "@aws-sdk/util-dynamodb";
 import type { DynamoDBRecord } from "aws-lambda";
-import type { GameRecord, Move } from "./game.ts";
+import type { Move } from "./game.ts";
+import type { StoredGame } from "./game-store.ts";
 
 type StreamImage = NonNullable<DynamoDBRecord["dynamodb"]>["NewImage"];
 
 export interface GameChange {
-  game: GameRecord;
+  game: StoredGame;
   isNewGame: boolean;
   newMoves: Move[];
 }
 
-function readGame(image: StreamImage): GameRecord | undefined {
-  return image && (unmarshall(image as never) as GameRecord);
+function readGame(image: StreamImage): StoredGame | undefined {
+  return image && (unmarshall(image as never) as StoredGame);
 }
 
 export function readGameChange({

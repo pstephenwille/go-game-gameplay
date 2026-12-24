@@ -100,3 +100,41 @@ Gameplay SHALL send a your-turn Notification when a Dead Stone Proposal or its a
 
 - **WHEN** Black makes a Dead Stone Proposal
 - **THEN** White gets a Notification that it is their turn
+
+### Requirement: Name the Opponent
+
+A Notification that it is a Player's turn, or that the Game has ended, SHALL name the Opponent as they were named when the Game started.
+
+#### Scenario: Name saved
+
+- **WHEN** the Opponent had a Player Name when the Game started
+- **THEN** the Notification carries it
+
+#### Scenario: No name saved
+
+- **WHEN** the Opponent had no Player Name then, or the Game started before names were saved
+- **THEN** the Notification carries none
+
+### Requirement: Notify a Player about a Rematch
+
+Gameplay SHALL send a Notification about the ended Game when Players announces that a Rematch from it was offered, accepted or declined, with the Player Name the announcement carries.
+
+#### Scenario: Offered
+
+- **WHEN** a Player offers a Rematch
+- **THEN** their Opponent gets a Notification, and the Player gets none
+
+#### Scenario: Accepted
+
+- **WHEN** the Opponent accepts a Rematch
+- **THEN** the Player who offered it gets a Notification that carries the new Game's id, and the Opponent gets none
+
+#### Scenario: Declined
+
+- **WHEN** the Opponent declines a Rematch
+- **THEN** the Player who offered it gets a Notification, and the Opponent gets none
+
+#### Scenario: Notification from the new Game also waiting
+
+- **WHEN** a Notification that a Rematch was accepted and one from the new Game are both waiting at the push service
+- **THEN** the Player gets both

@@ -15,6 +15,11 @@ Each `GameStarted` event SHALL create one Game with the event's Players, Colors 
 - **WHEN** a `GameStarted` event arrives
 - **THEN** both Players can read a Game Record that has no Moves and gives each of them the event's Color
 
+#### Scenario: Player Names in the event
+
+- **WHEN** a `GameStarted` event carries Player Names
+- **THEN** they are saved with the Game for its Notifications, and its Game Record leaves them out
+
 #### Scenario: Event delivered twice
 
 - **WHEN** the same event arrives again after a Stone has been placed

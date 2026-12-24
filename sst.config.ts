@@ -229,30 +229,31 @@ export default $config({
       maximumRecordAgeInSeconds: LONGEST_PUSH_RETRY_SECONDS,
     });
 
+    const notifierEnvironment = {
+      NOTIFICATION_SUBSCRIPTIONS_TABLE: notificationSubscriptionsTable.name,
+      SITE_URL,
+      NOTIFICATION_PUBLIC_KEY: notificationKey("public"),
+      NOTIFICATION_PRIVATE_KEY: notificationKey("private"),
+    };
+    const useNotificationSubscriptions = [
+      {
+        actions: ["dynamodb:Query"],
+        resources: [
+          $interpolate`${notificationSubscriptionsTable.arn}/index/*`,
+        ],
+      },
+      {
+        actions: ["dynamodb:DeleteItem"],
+        resources: [notificationSubscriptionsTable.arn],
+      },
+    ];
     const sendNotifications = new sst.aws.Function("SendNotifications", {
       ...FUNCTION_DEFAULTS,
       handler: "src/lambda/send-notifications.handler",
       timeout: "1 minute",
       nodejs: { install: ["@pstephenwille/go-game-engine"] },
-      environment: {
-        NOTIFICATION_SUBSCRIPTIONS_TABLE: notificationSubscriptionsTable.name,
-        SITE_URL,
-        NOTIFICATION_PUBLIC_KEY: notificationKey("public"),
-        NOTIFICATION_PRIVATE_KEY: notificationKey("private"),
-      },
-      permissions: [
-        {
-          actions: ["dynamodb:Query"],
-          resources: [
-            $interpolate`${notificationSubscriptionsTable.arn}/index/*`,
-          ],
-        },
-        {
-          actions: ["dynamodb:DeleteItem"],
-          resources: [notificationSubscriptionsTable.arn],
-        },
-        readGamesStream,
-      ],
+      environment: notifierEnvironment,
+      permissions: [...useNotificationSubscriptions, readGamesStream],
     });
     new aws.lambda.EventSourceMapping("NotifiedMoves", {
       eventSourceArn: gamesTable.nodes.table.streamArn,
@@ -260,6 +261,38 @@ export default $config({
       startingPosition: "LATEST",
       maximumRecordAgeInSeconds: LONGEST_NOTIFICATION_RETRY_SECONDS,
       maximumRetryAttempts: MOST_NOTIFICATION_RETRIES,
+    });
+
+    const notifyAboutRematch = new sst.aws.Function("NotifyAboutRematch", {
+      ...FUNCTION_DEFAULTS,
+      handler: "src/lambda/notify-about-rematch.handler",
+      timeout: "1 minute",
+      environment: notifierEnvironment,
+      permissions: useNotificationSubscriptions,
+    });
+    new aws.lambda.FunctionEventInvokeConfig("RematchNotificationRetries", {
+      functionName: notifyAboutRematch.name,
+      maximumEventAgeInSeconds: LONGEST_NOTIFICATION_RETRY_SECONDS,
+      maximumRetryAttempts: MOST_NOTIFICATION_RETRIES,
+    });
+    const rematches = new aws.cloudwatch.EventRule("Rematches", {
+      name: `${$app.name}-${$app.stage}-Rematches`,
+      eventBusName: playersEventBus,
+      eventPattern: JSON.stringify({
+        source: ["go-game.players"],
+        "detail-type": ["RematchOffered", "RematchAccepted", "RematchDeclined"],
+      }),
+    });
+    new aws.lambda.Permission("RematchesInvokeNotifyAboutRematch", {
+      action: "lambda:InvokeFunction",
+      function: notifyAboutRematch.name,
+      principal: "events.amazonaws.com",
+      sourceArn: rematches.arn,
+    });
+    new aws.cloudwatch.EventTarget("RematchesTarget", {
+      eventBusName: playersEventBus,
+      rule: rematches.name,
+      arn: notifyAboutRematch.arn,
     });
 
     const published = {

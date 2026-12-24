@@ -36,20 +36,28 @@ const domainPackage = dirname(
     "@pstephenwille/go-game-domain/package.json",
   ),
 );
-const contractDirectory = join(domainPackage, "contracts/gameplay");
+const contractsDirectory = join(domainPackage, "contracts");
+const contractDirectory = join(contractsDirectory, "gameplay");
 const contract: Contract = parse(
   readFileSync(join(contractDirectory, "openapi.yaml"), "utf8"),
 );
-const SCHEMA_BASE = "https://gameplay.example/";
+const CONTRACTS_BASE = "https://contracts.example/";
+const SCHEMA_BASE = `${CONTRACTS_BASE}gameplay/`;
+const PLAYERS_SCHEMA_BASE = `${CONTRACTS_BASE}players/`;
 const validators = loadSchemas();
 
 function loadSchemas(): Ajv2020 {
   const ajv = new Ajv2020({ allErrors: true });
   ajvFormats.default(ajv);
-  const schemaDirectory = join(contractDirectory, "schemas");
-  for (const file of readdirSync(schemaDirectory)) {
-    const schema = readFileSync(join(schemaDirectory, file), "utf8");
-    ajv.addSchema(JSON.parse(schema), schemaUrl(`./schemas/${file}`));
+  for (const context of ["gameplay", "players"]) {
+    const schemaDirectory = join(contractsDirectory, context, "schemas");
+    for (const file of readdirSync(schemaDirectory)) {
+      const schema = readFileSync(join(schemaDirectory, file), "utf8");
+      ajv.addSchema(
+        JSON.parse(schema),
+        `${CONTRACTS_BASE}${context}/schemas/${file}`,
+      );
+    }
   }
   return ajv;
 }
@@ -95,6 +103,13 @@ export function eventProblems(event: { type: string }): string {
 export function schemaProblems(name: string, value: unknown): string {
   const validate = schemaValidator(`./schemas/${name}.schema.json`);
   return validate(value) ? "" : validators.errorsText(validate.errors);
+}
+
+export function playersEventProblems(name: string, event: object): string {
+  const validate = schemaValidator(
+    `${PLAYERS_SCHEMA_BASE}schemas/${name}.schema.json`,
+  );
+  return validate(event) ? "" : validators.errorsText(validate.errors);
 }
 
 export async function assertMatchesContract(

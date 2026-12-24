@@ -7,7 +7,14 @@ const GONE_STATUSES = [404, 410];
 export interface Notification {
   type: "Notification";
   gameId: string;
-  reason: "your-turn" | "game-ended";
+  reason:
+    | "your-turn"
+    | "game-ended"
+    | "rematch-offered"
+    | "rematch-accepted"
+    | "rematch-declined";
+  opponentPlayerName?: string;
+  newGameId?: string;
 }
 
 export interface SigningKey {
