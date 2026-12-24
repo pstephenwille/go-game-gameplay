@@ -2,24 +2,16 @@ import { marshall } from "@aws-sdk/util-dynamodb";
 import { loadEngine } from "@pstephenwille/go-game-engine";
 import type { DynamoDBRecord } from "aws-lambda";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { generateVAPIDKeys } from "web-push";
-import type { GameRecord, Move } from "../src/game.ts";
-import {
-  type NotificationSubscription,
+import type { GameRecord, Move, PlayerNames } from "../src/game.ts";
+import type {
+  NotificationSubscription,
   NotificationSubscriptionStore,
 } from "../src/notification-subscription-store.ts";
-import { createPush } from "../src/push.ts";
 import { createNotificationSender } from "../src/send-notifications.ts";
 import { MOVE_MADE_AT, newGame } from "./support/gameplay-api.ts";
 import { schemaProblems } from "./support/gameplay-contract.ts";
-import {
-  type FakePushService,
-  startFakePushService,
-} from "./support/push-service.ts";
-import {
-  connectToDynamoDbLocal,
-  createNotificationSubscriptionsTable,
-} from "./support/tables.ts";
+import { startNotifying } from "./support/notified-players.ts";
+import type { FakePushService } from "./support/push-service.ts";
 
 const { gameId, blackPlayerId, whitePlayerId, boardSize, startedAt } =
   newGame();
@@ -108,27 +100,15 @@ let whitePhone: NotificationSubscription;
 let send: (...records: DynamoDBRecord[]) => Promise<void>;
 
 beforeEach(async () => {
-  pushService = await startFakePushService();
-  const database = connectToDynamoDbLocal();
-  subscriptions = new NotificationSubscriptionStore(
-    database,
-    await createNotificationSubscriptionsTable(database),
-  );
-  black = pushService.newBrowser();
-  white = pushService.newBrowser();
-  whitePhone = pushService.newBrowser();
-  await subscriptions.save(blackPlayerId, black);
-  await subscriptions.save(whitePlayerId, white);
-  await subscriptions.save(whitePlayerId, whitePhone);
+  const notifying = await startNotifying();
+  ({ pushService, subscriptions } = notifying);
+  black = await notifying.addBrowser(blackPlayerId);
+  white = await notifying.addBrowser(whitePlayerId);
+  whitePhone = await notifying.addBrowser(whitePlayerId);
 
-  const push = createPush({
-    subject: "https://go.example",
-    ...generateVAPIDKeys(),
-  });
   const sender = createNotificationSender(
-    subscriptions,
+    notifying.notifyPlayer,
     await loadEngine(),
-    push,
   );
   send = (...Records) => sender({ Records });
 });
@@ -136,7 +116,12 @@ beforeEach(async () => {
 afterEach(() => pushService.stop());
 
 function image(...moves: Move[]) {
-  const game: GameRecord = {
+  return imageWithNames({}, ...moves);
+}
+
+function imageWithNames(playerNames: PlayerNames, ...moves: Move[]) {
+  const game: GameRecord & PlayerNames = {
+    ...playerNames,
     gameId,
     blackPlayerId,
     whitePlayerId,
@@ -293,4 +278,58 @@ test("a failed Notification does not hold up another Game change", async () => {
   ).rejects.toThrow();
 
   expect(pushService.received(black)).toEqual([yourTurn]);
+});
+
+describe("When the Players' names were saved as the Game started, a Notification names the Opponent", () => {
+  const playerNames = {
+    blackPlayerName: "Ana.Torres",
+    whitePlayerName: "Ben.Okafor",
+  };
+
+  test("White is told it is their Turn against Black", async () => {
+    await send({
+      dynamodb: {
+        OldImage: imageWithNames(playerNames),
+        NewImage: imageWithNames(playerNames, blackStone),
+      },
+    });
+
+    const againstBlack = { ...yourTurn, opponentPlayerName: "Ana.Torres" };
+    expect(pushService.received(white)).toEqual([againstBlack]);
+    expect(schemaProblems("notification", againstBlack)).toBe("");
+  });
+
+  test("Black is told it is their Turn against White in a new Game", async () => {
+    await send({ dynamodb: { NewImage: imageWithNames(playerNames) } });
+
+    expect(pushService.received(black)).toEqual([
+      { ...yourTurn, opponentPlayerName: "Ben.Okafor" },
+    ]);
+  });
+
+  test("White is told that the Game against Black has ended", async () => {
+    await send({
+      dynamodb: {
+        OldImage: imageWithNames(playerNames),
+        NewImage: imageWithNames(playerNames, blackResigns),
+      },
+    });
+
+    expect(pushService.received(white)).toEqual([
+      { ...gameEnded, opponentPlayerName: "Ana.Torres" },
+    ]);
+  });
+
+  test("an Opponent without a Player Name is left unnamed", async () => {
+    const onlyWhiteNamed = { whitePlayerName: "Ben.Okafor" };
+
+    await send({
+      dynamodb: {
+        OldImage: imageWithNames(onlyWhiteNamed),
+        NewImage: imageWithNames(onlyWhiteNamed, blackStone),
+      },
+    });
+
+    expect(pushService.received(white)).toEqual([yourTurn]);
+  });
 });

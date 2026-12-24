@@ -6,7 +6,7 @@ import {
   paginateQuery,
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
-import type { GameRecord, Move } from "./game.ts";
+import type { GameRecord, Move, PlayerNames } from "./game.ts";
 
 export type WinnerAndScores = Pick<GameRecord, "winner" | "scores">;
 
@@ -20,12 +20,17 @@ export interface PlayedGame {
   lastPlayedAt: string;
 }
 
-interface StoredGame extends GameRecord {
+export interface StoredGame extends GameRecord, PlayerNames {
   lastPlayedAt: string;
 }
 
-/** Keeps the date out of the Game Record, whose contract has no place for it. */
-function readStored({ lastPlayedAt, ...game }: StoredGame): PlayedGame {
+/** Keeps the date and Player Names out of the Game Record, whose contract has no place for them. */
+function readStored({
+  lastPlayedAt,
+  blackPlayerName: _blackPlayerName,
+  whitePlayerName: _whitePlayerName,
+  ...game
+}: StoredGame): PlayedGame {
   return { game, lastPlayedAt };
 }
 
@@ -44,8 +49,15 @@ export class GameStore {
     this.#now = now;
   }
 
-  async addIfNew(game: GameRecord): Promise<void> {
-    const stored: StoredGame = { ...game, lastPlayedAt: this.#timestamp() };
+  async addIfNew(
+    game: GameRecord,
+    playerNames: PlayerNames = {},
+  ): Promise<void> {
+    const stored: StoredGame = {
+      ...game,
+      ...playerNames,
+      lastPlayedAt: this.#timestamp(),
+    };
     try {
       await this.#database.send(
         new PutCommand({

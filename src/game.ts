@@ -75,7 +75,13 @@ export interface Scores {
   white: number;
 }
 
-export interface GameStarted {
+/** As they were when the Game started, and only of Players who had one. */
+export interface PlayerNames {
+  blackPlayerName?: string;
+  whitePlayerName?: string;
+}
+
+export interface GameStarted extends PlayerNames {
   type: "GameStarted";
   gameId: string;
   blackPlayerId: string;
