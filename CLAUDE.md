@@ -23,7 +23,7 @@ Terms, decisions and contracts come from `@pstephenwille/go-game-domain`. For a 
 
 ## Boundaries
 
-- Requests, responses and events follow the contracts in `node_modules/@pstephenwille/go-game-domain/contracts/gameplay/`. A contract change goes through a pull request to `go-game-domain`, then a version upgrade here.
+- Requests, responses and events follow the contracts in `node_modules/@pstephenwille/go-game-domain/contracts/gameplay/`. A contract change goes through a pull request to `go-game-domain`. Publishing it starts the upgrade here: `upgrade-shared-packages.yml` merges and deploys it if the checks pass, and opens an issue if they don't.
 - Never call Players. It announces each Game start on its event bus, and tokens carry the Player id (ADR 0005).
 - The rules of Go live in `@pstephenwille/go-game-engine`, not here. This service decides only whose turn it is and which move number comes next.
 - The Game Record is the source of truth (ADR 0003). Derive Board state from it; never store it. The one exception is the Winner and Scores: the engine works them out once, at Game End, and they are stored with the Move that ended the Game (ADR 0014).
