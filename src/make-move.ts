@@ -34,7 +34,7 @@ export async function makeMove(
   { game, color }: Seat,
   move: Move,
 ): Promise<Move> {
-  if (move.moveNumber !== nextMoveNumber(game)) {
+  if (nextMoveNumber(game) !== move.moveNumber) {
     throw new GameplayProblem("stale-move-number");
   }
   if (engine.gameEnd(game)) throw new GameplayProblem("game-ended");
