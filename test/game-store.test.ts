@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { ResourceNotFoundException } from "@aws-sdk/client-dynamodb";
 import { expect, test } from "vitest";
 import type { Move } from "../src/game.ts";
 import { GameStore } from "../src/game-store.ts";
@@ -33,4 +34,21 @@ test("a Player's Games are all found when DynamoDB splits them up", async () => 
   }
 
   expect(await games.listFor(blackPlayerId)).toHaveLength(GAME_COUNT);
+});
+
+test("a Move the database fails to save is an error, and never mistaken for a Move that came too late", async () => {
+  const games = new GameStore(
+    connectToDynamoDbLocal(),
+    "a-table-that-does-not-exist",
+  );
+  const pass: Move = {
+    type: "pass",
+    moveNumber: 1,
+    color: "black",
+    madeAt: MOVE_MADE_AT,
+  };
+
+  await expect(games.recordIfNext(randomUUID(), pass)).rejects.toThrow(
+    ResourceNotFoundException,
+  );
 });
