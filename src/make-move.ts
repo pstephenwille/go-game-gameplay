@@ -9,6 +9,8 @@ import {
 import type { GameStore, WinnerAndScores } from "./game-store.ts";
 import { GameplayProblem } from "./gameplay-problem.ts";
 
+const MOST_MOVES = 1000;
+
 function otherColor(color: Color): Color {
   return color === "black" ? "white" : "black";
 }
@@ -38,6 +40,7 @@ export async function makeMove(
     throw new GameplayProblem("stale-move-number");
   }
   if (engine.gameEnd(game)) throw new GameplayProblem("game-ended");
+  if (game.moves.length >= MOST_MOVES) throw new GameplayProblem("game-ended");
   if (color !== engine.colorToMove(game))
     throw new GameplayProblem("not-your-turn");
   const problem = engine.checkMove(game, move);
