@@ -249,6 +249,12 @@ test("a later Notification about a Game replaces one that is still waiting", asy
   expect(pushService.lastHeaders().topic).toBe(gameId.replaceAll("-", ""));
 });
 
+test("a Notification is sent at high priority, so it arrives while the phone saves its battery", async () => {
+  await send(recorded(blackStone));
+
+  expect(pushService.lastHeaders().urgency).toBe("high");
+});
+
 test.each([404, 410])(
   "a browser that answers %i is forgotten",
   async (status) => {

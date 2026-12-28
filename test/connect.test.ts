@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { beforeEach, expect, test } from "vitest";
+import { ResourceNotFoundException } from "@aws-sdk/client-dynamodb";
+import { beforeEach, expect, test, vi } from "vitest";
 import { type ConnectEvent, createConnectHandler } from "../src/connect.ts";
 import { ConnectionStore } from "../src/connection-store.ts";
 import { GameStore } from "../src/game-store.ts";
@@ -67,4 +68,36 @@ test.each([
   expect(await connect(playerId, requestedGameId)).toBe(statusCode);
 
   expect(await connections.listFor(gameId)).toEqual([]);
+});
+
+test("a connection fails when the database does, instead of being answered as refused", async () => {
+  const missingTable = "a-table-that-does-not-exist";
+  const database = connectToDynamoDbLocal();
+  const connectWithoutDatabase = createConnectHandler(
+    new GameStore(database, missingTable),
+    connections,
+  );
+
+  await expect(
+    connectWithoutDatabase({
+      queryStringParameters: { gameId },
+      requestContext: {
+        connectionId: CONNECTION_ID,
+        authorizer: { playerId: blackPlayerId },
+      },
+    }),
+  ).rejects.toThrow(ResourceNotFoundException);
+});
+
+test("a Stone is sent to a Player who connected just before it, so DynamoDB is asked for its latest connections", async () => {
+  const database = connectToDynamoDbLocal();
+  const send = vi.spyOn(database, "send");
+  const store = new ConnectionStore(
+    database,
+    await createTable(database, "gameId", "connectionId"),
+  );
+
+  await store.listFor(gameId);
+
+  expect(send.mock.lastCall?.[0].input).toMatchObject({ ConsistentRead: true });
 });

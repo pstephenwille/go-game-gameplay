@@ -104,6 +104,10 @@ describe("a Dead Stone Proposal", () => {
 
   test.each([
     "{}",
+    '{ "candidates": [] }',
+    '{ "moveNumber": 0, "candidates": [] }',
+    '{ "moveNumber": "5", "candidates": [] }',
+    '{ "moveNumber": 5, "candidates": [], "color": "white" }',
     '{ "moveNumber": 5 }',
     '{ "moveNumber": 5, "candidates": {} }',
     '{ "moveNumber": 5, "candidates": [{ "column": 9 }] }',
@@ -270,6 +274,10 @@ describe("After Black proposes White's dead Stones", () => {
     });
 
     test.each([
+      "{}",
+      '{ "moveNumber": 0 }',
+      '{ "moveNumber": "6" }',
+      '{ "moveNumber": 6, "color": "black" }',
       '{ "moveNumber": 6, "candidates": {} }',
       '{ "moveNumber": 6, "candidates": [{ "column": 1 }] }',
       '{ "moveNumber": 6, "candidates": [{ "column": 1, "row": 1 }, { "column": 1, "row": 1 }] }',

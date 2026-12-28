@@ -8,6 +8,8 @@ const USER_POOL_ID = "us-east-1_Example";
 const CLIENT_ID = "web-client";
 const KEY_ID = "key-1";
 const METHOD_ARN = "arn:aws:execute-api:us-east-1:1:api/dev/$connect";
+/** https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_version.html */
+const CURRENT_AWS_POLICY_VERSION = "2012-10-17";
 const HOUR_IN_SECONDS = 60 * 60;
 const now = Math.floor(Date.now() / 1000);
 
@@ -64,13 +66,16 @@ function connectWith(token?: string) {
 test("a current identity token is allowed, and names its Player", async () => {
   const decision = await connectWith(signToken(validClaims));
 
-  expect(decision.policyDocument.Statement).toEqual([
-    {
-      Action: "execute-api:Invoke",
-      Effect: "Allow",
-      Resource: METHOD_ARN,
-    },
-  ]);
+  expect(decision.policyDocument).toEqual({
+    Version: CURRENT_AWS_POLICY_VERSION,
+    Statement: [
+      {
+        Action: "execute-api:Invoke",
+        Effect: "Allow",
+        Resource: METHOD_ARN,
+      },
+    ],
+  });
   expect(decision.context).toEqual({ playerId: validClaims.playerId });
 });
 
