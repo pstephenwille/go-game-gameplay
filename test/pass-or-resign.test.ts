@@ -130,6 +130,15 @@ describe.each(["passes", "resignations"] as const)("one of the %s", (kind) => {
   });
 });
 
+test("After a Player resigns, their next Move is rejected because the Game has ended, not because it is the other Player's turn", async () => {
+  await api.resign(game.blackPlayerId, game.gameId, 1);
+
+  const reply = await blackPasses(2);
+
+  expect(reply.status).toBe(409);
+  expect(reply.body.code).toBe("game-ended");
+});
+
 test("a Placement is rejected after Game End", async () => {
   await endByPasses();
 

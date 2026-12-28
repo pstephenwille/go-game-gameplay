@@ -1,0 +1,70 @@
+{
+  "exceptions": [
+    {
+      "file": "src/authorize-connection.ts",
+      "line": "const playerId = await findPlayerId(tokens, queryStringParameters?.token);",
+      "mutation": "replace queryStringParameters?.token with queryStringParameters.token",
+      "reason": "API Gateway refuses a connection without a token before this runs, so the query string is always there."
+    },
+    {
+      "file": "src/authorize-connection.ts",
+      "line": "token = \"\",",
+      "mutation": "replace \"\" with \"Stryker was here!\"",
+      "reason": "Neither text is a valid token, so the connection is refused either way."
+    },
+    {
+      "file": "src/authorize-connection.ts",
+      "line": "if (!playerId) throw new Error(\"The token has no Player id\");",
+      "mutation": "replace \"The token has no Player id\" with \"\"",
+      "reason": "The error is caught just below, and only its name is logged."
+    },
+    {
+      "file": "src/connect.ts",
+      "line": "const gameId = queryStringParameters?.gameId;",
+      "mutation": "replace queryStringParameters?.gameId with queryStringParameters.gameId",
+      "reason": "API Gateway refuses a connection without a token before this runs, so the query string is always there."
+    },
+    {
+      "file": "src/connection-store.ts",
+      "line": "const { Items = [] } = await this.#database.send(",
+      "mutation": "replace [] with [\"Stryker was here\"]",
+      "reason": "DynamoDB answers every query with a list, even when it is empty."
+    },
+    {
+      "file": "src/game-change.ts",
+      "line": "const before = readGame(dynamodb?.OldImage);",
+      "mutation": "replace dynamodb?.OldImage with dynamodb.OldImage",
+      "reason": "DynamoDB sends the changed record with every stream event."
+    },
+    {
+      "file": "src/game-change.ts",
+      "line": "const game = readGame(dynamodb?.NewImage);",
+      "mutation": "replace dynamodb?.NewImage with dynamodb.NewImage",
+      "reason": "DynamoDB sends the changed record with every stream event."
+    },
+    {
+      "file": "src/game-store.ts",
+      "line": "for await (const { Items = [] } of pages) {",
+      "mutation": "replace [] with [\"Stryker was here\"]",
+      "reason": "DynamoDB answers every query with a list, even when it is empty."
+    },
+    {
+      "file": "src/notification-subscription-store.ts",
+      "line": "for await (const { Items = [] } of pages) {",
+      "mutation": "replace [] with [\"Stryker was here\"]",
+      "reason": "DynamoDB answers every query with a list, even when it is empty."
+    },
+    {
+      "file": "src/parse-json.ts",
+      "line": "} catch {\nthrow new GameplayProblem(\"malformed-request\");\n}",
+      "mutation": "replace {… with {}",
+      "reason": "Without this, the request is undefined, which every caller refuses with the same problem."
+    },
+    {
+      "file": "src/push.ts",
+      "line": "return \"sent\";",
+      "mutation": "replace \"sent\" with \"\"",
+      "reason": "The caller only asks whether the browser is gone."
+    }
+  ]
+}

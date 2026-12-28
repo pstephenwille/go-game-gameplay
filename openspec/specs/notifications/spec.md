@@ -78,6 +78,15 @@ Gameplay SHALL send a Notification when a Move ends the Game, to the Player who 
 - **WHEN** White accepts the Dead Stone Proposal
 - **THEN** Black gets a Notification that the Game has ended
 
+### Requirement: Send Notifications promptly
+
+Gameplay SHALL send every Notification at high priority, because a Player is waiting.
+
+#### Scenario: Phone saving its battery
+
+- **WHEN** a Notification is sent to a phone that is saving its battery
+- **THEN** its push service is asked to deliver it at once
+
 ### Requirement: Tolerate browsers that cannot be reached
 
 A browser that cannot be reached SHALL NOT keep others from getting the Notification.
