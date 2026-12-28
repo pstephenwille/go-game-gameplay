@@ -25,6 +25,15 @@ A Player SHALL be able to connect to a Game they play in, by giving its id and t
 - **WHEN** a connection is attempted with no token, or one the Players user pool did not issue
 - **THEN** it is refused
 
+### Requirement: Keep identity tokens out of the access log
+
+The access log of connections SHALL NOT record the identity token, or the address and query string that hold it.
+
+#### Scenario: Player connects with a token
+
+- **WHEN** a Player connects to a Game with their identity token
+- **THEN** the access log says when they connected and whether it worked, without the token
+
 ### Requirement: Announce each Stone
 
 Each recorded Placement SHALL be sent as a `StonePlaced` event to every connection to that Game.
