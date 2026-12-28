@@ -164,7 +164,25 @@ export default $config({
       });
     }
 
-    const liveUpdates = new sst.aws.ApiGatewayWebSocket("LiveUpdates");
+    const { LIVE_UPDATES_ACCESS_LOG_FORMAT } = await import(
+      "./infra/live-updates-access-log.ts"
+    );
+    const liveUpdates = new sst.aws.ApiGatewayWebSocket("LiveUpdates", {
+      transform: {
+        stage: (stage) => {
+          stage.accessLogSettings = $output(stage.accessLogSettings).apply(
+            (settings) => {
+              if (!settings) {
+                throw new Error(
+                  "SST no longer sets up LiveUpdates access logs",
+                );
+              }
+              return { ...settings, format: LIVE_UPDATES_ACCESS_LOG_FORMAT };
+            },
+          );
+        },
+      },
+    });
     const authorizeConnection = new sst.aws.Function("AuthorizeConnection", {
       ...FUNCTION_DEFAULTS,
       handler: "src/lambda/authorize-connection.handler",
