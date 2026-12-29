@@ -32,6 +32,7 @@
   "dependencies": {
     "@aws-sdk/client-apigatewaymanagementapi": "3.1187.0",
     "@aws-sdk/client-dynamodb": "3.1187.0",
+    "@aws-sdk/client-sqs": "3.1187.0",
     "@aws-sdk/lib-dynamodb": "3.1187.0",
     "@aws-sdk/util-dynamodb": "3.996.10",
     "@pstephenwille/go-game-engine": "0.7.0",
