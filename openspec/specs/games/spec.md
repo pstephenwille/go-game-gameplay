@@ -25,10 +25,15 @@ Each `GameStarted` event SHALL create one Game with the event's Players, Colors 
 - **WHEN** the same event arrives again after a Stone has been placed
 - **THEN** the Game Record still contains that Stone
 
-#### Scenario: Event that cannot be processed
+#### Scenario: Game that can't be created yet
 
-- **WHEN** creating the Game keeps failing until the retries run out
-- **THEN** the event is kept where a person can find it
+- **WHEN** creating the Game fails
+- **THEN** it is tried again about every 5 minutes, without holding up other Games, and the owner is told once Games have been waiting for 15 minutes
+
+#### Scenario: Game that can't be created within 20 hours
+
+- **WHEN** 20 hours have passed since the Challenge was accepted, and the Game doesn't exist
+- **THEN** it is never created, the owner is told, and its event is kept for up to 14 days so that the cause can be found
 
 ### Requirement: Read a Game Record
 

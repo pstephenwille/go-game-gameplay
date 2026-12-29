@@ -19,6 +19,9 @@ const SITE_URL = "https://go.swille.site";
 /** Created by infra/aws-account/create-deploy-role.sh; the deploy role may create only roles bound by it. */
 const PERMISSIONS_BOUNDARY = "go-game-gameplay-boundary";
 const FAILED_EVENT_RETENTION_SECONDS = 14 * 24 * 60 * 60;
+/** With one try every 5 minutes, the last is 20 hours after the first (domain ADR 0021). */
+const MOST_GAME_START_TRIES = 240;
+const MINUTES_BEFORE_A_WAITING_START_IS_REPORTED = 15;
 
 export default $config({
   app(input) {
@@ -85,22 +88,38 @@ export default $config({
         queue: { messageRetentionSeconds: FAILED_EVENT_RETENTION_SECONDS },
       },
     });
+    const gameStartQueue = new sst.aws.Queue("GameStartQueue", {
+      visibilityTimeout: "5 minutes",
+      dlq: { queue: failedGameStarts.arn, retry: MOST_GAME_START_TRIES },
+    });
     const createGame = new sst.aws.Function("CreateGame", {
       ...FUNCTION_DEFAULTS,
       handler: "src/lambda/create-game.handler",
       environment: {
         GAMES_TABLE: gamesTable.name,
+        FAILED_GAME_STARTS_URL: failedGameStarts.url,
       },
       permissions: [
-        { actions: ["dynamodb:PutItem"], resources: [gamesTable.arn] },
+        {
+          actions: ["dynamodb:GetItem", "dynamodb:PutItem"],
+          resources: [gamesTable.arn],
+        },
         { actions: ["sqs:SendMessage"], resources: [failedGameStarts.arn] },
+        {
+          actions: [
+            "sqs:ChangeMessageVisibility",
+            "sqs:DeleteMessage",
+            "sqs:GetQueueAttributes",
+            "sqs:ReceiveMessage",
+          ],
+          resources: [gameStartQueue.arn],
+        },
       ],
     });
-    new aws.lambda.FunctionEventInvokeConfig("CreateGameFailures", {
+    new aws.lambda.EventSourceMapping("QueuedGameStarts", {
+      eventSourceArn: gameStartQueue.arn,
       functionName: createGame.name,
-      destinationConfig: {
-        onFailure: { destination: failedGameStarts.arn },
-      },
+      batchSize: 1,
     });
     const playersEventBus = playersParameter("event-bus-arn").apply(
       (arn) => arn.split("/")[1],
@@ -113,16 +132,94 @@ export default $config({
         "detail-type": ["GameStarted"],
       }),
     });
-    new aws.lambda.Permission("GameStartsInvokeCreateGame", {
-      action: "lambda:InvokeFunction",
-      function: createGame.name,
-      principal: "events.amazonaws.com",
-      sourceArn: gameStarts.arn,
+    const queueAcceptsGameStarts = new aws.sqs.QueuePolicy(
+      "QueueAcceptsGameStarts",
+      {
+        queueUrl: gameStartQueue.url,
+        policy: $jsonStringify({
+          Version: "2012-10-17",
+          Statement: [
+            {
+              Effect: "Allow",
+              Principal: { Service: "events.amazonaws.com" },
+              Action: "sqs:SendMessage",
+              Resource: gameStartQueue.arn,
+              Condition: { ArnEquals: { "aws:SourceArn": gameStarts.arn } },
+            },
+          ],
+        }),
+      },
+    );
+    new aws.cloudwatch.EventTarget(
+      "GameStartsTarget",
+      {
+        eventBusName: playersEventBus,
+        rule: gameStarts.name,
+        arn: gameStartQueue.arn,
+      },
+      { dependsOn: [queueAcceptsGameStarts] },
+    );
+
+    /** infra/aws-account/subscribe-to-alarms.sh adds the owner's address, which must stay out of this public repo. */
+    const alarms = new aws.sns.Topic("Alarms", {
+      name: `${$app.name}-${$app.stage}-Alarms`,
     });
-    new aws.cloudwatch.EventTarget("GameStartsTarget", {
-      eventBusName: playersEventBus,
-      rule: gameStarts.name,
-      arn: createGame.arn,
+    const messagesIn = (
+      queue: sst.aws.Queue,
+      metricName: string,
+      id: string,
+    ) => ({
+      id,
+      metric: {
+        namespace: "AWS/SQS",
+        metricName,
+        dimensions: { QueueName: queue.nodes.queue.name },
+        period: 60,
+        stat: "Maximum",
+      },
+    });
+    /** SQS leaves a message out of the oldest message's age after three tries, so this counts messages instead. */
+    new aws.cloudwatch.MetricAlarm("GameStartsWaiting", {
+      name: `${$app.name}-${$app.stage}-GameStartsWaiting`,
+      alarmDescription: `A Game has failed to start for ${MINUTES_BEFORE_A_WAITING_START_IS_REPORTED} minutes. It is tried again every 5 minutes, until 20 hours after its Challenge was accepted.`,
+      metricQueries: [
+        messagesIn(
+          gameStartQueue,
+          "ApproximateNumberOfMessagesVisible",
+          "waiting",
+        ),
+        messagesIn(
+          gameStartQueue,
+          "ApproximateNumberOfMessagesNotVisible",
+          "beingTried",
+        ),
+        {
+          id: "unfinished",
+          expression: "waiting + beingTried",
+          label: "Games that haven't started",
+          returnData: true,
+        },
+      ],
+      comparisonOperator: "GreaterThanThreshold",
+      threshold: 0,
+      evaluationPeriods: MINUTES_BEFORE_A_WAITING_START_IS_REPORTED,
+      treatMissingData: "notBreaching",
+      alarmActions: [alarms.arn],
+    });
+    new aws.cloudwatch.MetricAlarm("GameStartsFailed", {
+      name: `${$app.name}-${$app.stage}-GameStartsFailed`,
+      alarmDescription:
+        "Final notice: a Game couldn't be started within 20 hours, so it was called off. Nothing has to be resent. The FailedGameStarts queue keeps its start for up to 14 days, to find the cause.",
+      namespace: "AWS/SQS",
+      metricName: "ApproximateNumberOfMessagesVisible",
+      dimensions: { QueueName: failedGameStarts.nodes.queue.name },
+      statistic: "Maximum",
+      period: 60,
+      evaluationPeriods: 1,
+      comparisonOperator: "GreaterThanThreshold",
+      threshold: 0,
+      treatMissingData: "notBreaching",
+      alarmActions: [alarms.arn],
     });
 
     const api = new sst.aws.ApiGatewayV2("Api", {

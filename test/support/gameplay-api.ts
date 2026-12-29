@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { loadEngine } from "@pstephenwille/go-game-engine";
-import type { EventBridgeEvent } from "aws-lambda";
 import { createApp } from "../../src/app.ts";
 import { createGameStartHandler } from "../../src/create-game.ts";
 import type {
@@ -17,6 +16,7 @@ import {
   assertMatchesContract,
   type ContractMethod,
 } from "./gameplay-contract.ts";
+import { queued } from "./queued-game-starts.ts";
 import {
   connectToDynamoDbLocal,
   createGamesTable,
@@ -121,7 +121,13 @@ export async function startGameplayApi(
     await createNotificationSubscriptionsTable(database),
   );
   const app = createApp(games, await loadEngine(), subscriptions, now);
-  const createGame = createGameStartHandler(games);
+  const createGames = createGameStartHandler(
+    games,
+    async (gameStart) => {
+      throw new Error(`A test's Game started too long ago: ${gameStart}`);
+    },
+    () => new Date(GAME_STARTED_AT),
+  );
 
   async function send(
     method: ContractMethod,
@@ -168,8 +174,7 @@ export async function startGameplayApi(
   ) => send("put", NOTIFICATION_PATH, NOTIFICATION_PATH, claims, requestBody);
 
   return {
-    announceGame: (detail) =>
-      createGame({ detail } as EventBridgeEvent<"GameStarted", GameStarted>),
+    announceGame: (gameStarted) => createGames(queued(gameStarted)),
     readGames: (playerId) => send("get", "/games", "/games", { playerId }),
     readGamesWithoutPlayerId: () => send("get", "/games", "/games", {}),
     readGame: (playerId, gameId) => readGame(gameId, { playerId }),
